@@ -13,6 +13,7 @@ import {
   FileText,
   Gamepad2,
   Languages,
+  Loader2,
   Lock,
   Mic,
   PanelLeftClose,
@@ -27,6 +28,7 @@ import {
   Volume2,
   Wand2,
   X,
+  Youtube,
 } from "lucide-react";
 import AudioTagPicker from "@/components/AudioTagPicker";
 import ChannelSettingsTab from "@/components/ChannelSettingsTab";
@@ -121,10 +123,18 @@ export default function VoiceStudioApp({
   const [newTermTh, setNewTermTh] = useState("");
   const [newTermEn, setNewTermEn] = useState("");
 
-  // New Game drawer state
+  // New Game modal state (URL AI Bootstrap + Manual fallback)
   const [showNewGameForm, setShowNewGameForm] = useState(false);
+  const [newGameMode, setNewGameMode] = useState<"url" | "manual">("url");
+  const [newGameUrl, setNewGameUrl] = useState("");
   const [newGameName, setNewGameName] = useState("");
   const [newGameSubtitle, setNewGameSubtitle] = useState("");
+  const [bootstrappingGame, setBootstrappingGame] = useState(false);
+  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [bootstrapNotice, setBootstrapNotice] = useState<{
+    gameName: string;
+    glossaryCount: number;
+  } | null>(null);
 
   // Blueprint New Script modal state
   const [showBlueprintModal, setShowBlueprintModal] = useState(false);
@@ -498,28 +508,111 @@ export default function VoiceStudioApp({
     });
   }
 
+  async function handleBootstrapGameFromUrl(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newGameUrl.trim()) return;
+    setBootstrappingGame(true);
+    setBootstrapError(null);
+
+    try {
+      let clientKey: string | undefined;
+      try {
+        clientKey =
+          localStorage.getItem("game_voice_studio_gemini_key_v1") || undefined;
+      } catch {
+        // ignore
+      }
+
+      const res = await fetch("/api/bootstrap-game", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: newGameUrl.trim(),
+          gameNameHint: newGameName.trim() || undefined,
+          apiKey: clientKey,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        game?: {
+          name: string;
+          slug: string;
+          subtitle: string;
+          factsMarkdown: string;
+          glossary: GlossaryTerm[];
+          sourceUrl: string;
+        };
+      };
+
+      if (!res.ok || data.error || !data.game) {
+        throw new Error(data.error || "วิเคราะห์ลิงก์เพื่อสร้างเกมไม่สำเร็จ");
+      }
+
+      const existingSlugs = new Set(projects.map((p) => p.slug));
+      let uniqueSlug = data.game.slug;
+      let suffix = 2;
+      while (existingSlugs.has(uniqueSlug)) {
+        uniqueSlug = `${data.game.slug}-${suffix}`;
+        suffix += 1;
+      }
+
+      const newProj: GameProject = {
+        slug: uniqueSlug,
+        name: data.game.name,
+        subtitle: data.game.subtitle,
+        profileMarkdown: `# Game Profile: ${data.game.name}\n\n- **Genre:** ${data.game.subtitle}\n- **Source:** ${data.game.sourceUrl}`,
+        factsMarkdown: data.game.factsMarkdown,
+        glossary: data.game.glossary,
+        scripts: [],
+      };
+
+      setProjects((prev) => [...prev, newProj]);
+      setSelectedGameSlug(uniqueSlug);
+      setSelectedScriptId("");
+      setNewGameUrl("");
+      setNewGameName("");
+      setNewGameSubtitle("");
+      setShowNewGameForm(false);
+      setActiveTab("url");
+      setBootstrapNotice({
+        gameName: newProj.name,
+        glossaryCount: newProj.glossary.length,
+      });
+    } catch (err) {
+      setBootstrapError(
+        err instanceof Error
+          ? err.message
+          : "วิเคราะห์ลิงก์เพื่อสร้างเกมไม่สำเร็จ"
+      );
+    } finally {
+      setBootstrappingGame(false);
+    }
+  }
+
   function handleCreateGame(e: React.FormEvent) {
     e.preventDefault();
     if (!newGameName.trim()) return;
-    const slug =
+    const baseSlug =
       newGameName
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "") || `game-${Date.now()}`;
 
-    const starter = createScriptFromBlueprint({
-      blueprintId: "3-mistakes-short",
-      gameSlug: slug,
-      gameName: newGameName.trim(),
-      lang: "th",
-      channelConfig,
-    });
+    const existingSlugs = new Set(projects.map((p) => p.slug));
+    let uniqueSlug = baseSlug;
+    let suffix = 2;
+    while (existingSlugs.has(uniqueSlug)) {
+      uniqueSlug = `${baseSlug}-${suffix}`;
+      suffix += 1;
+    }
 
     const newProj: GameProject = {
-      slug,
+      slug: uniqueSlug,
       name: newGameName.trim(),
-      subtitle: newGameSubtitle.trim() || "Custom Game Cartridge",
+      subtitle: newGameSubtitle.trim() || "Custom Game Project",
       profileMarkdown: `# Game Profile: ${newGameName.trim()}\n\n- **Tone:** Fast-paced Gamer Guide`,
       factsMarkdown: `# ${newGameName.trim()} — Facts & Mechanics\n\nเพิ่มข้อมูลจริงของเกม ระบบต่อสู้ ตัวละคร และตารางอัปเดตที่นี่เพื่อใช้อ้างอิงตอนเขียนสคริปต์`,
       glossary: [
@@ -529,16 +622,16 @@ export default function VoiceStudioApp({
           en_tts: newGameName.trim(),
         },
       ],
-      scripts: [starter],
+      scripts: [],
     };
 
     setProjects((prev) => [...prev, newProj]);
-    setSelectedGameSlug(slug);
-    setSelectedScriptId(starter.id);
+    setSelectedGameSlug(uniqueSlug);
+    setSelectedScriptId("");
     setNewGameName("");
     setNewGameSubtitle("");
     setShowNewGameForm(false);
-    setActiveTab("studio");
+    setActiveTab("url");
   }
 
   function handleExportBackup() {
@@ -750,48 +843,41 @@ export default function VoiceStudioApp({
           </div>
         </div>
 
-        {/* Inline New Game Cartridge Drawer */}
-        {showNewGameForm && (
-          <form
-            onSubmit={handleCreateGame}
-            className="border-t border-[#1d2231] bg-[#11141d] px-4 py-3 lg:px-6"
-          >
-            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-[#e2c275]">
-                New Game Cartridge:
+      </header>
+
+      {/* Success Toast Banner after AI Game Bootstrap */}
+      {bootstrapNotice && (
+        <div className="mx-auto mt-3 w-full max-w-[1600px] px-4 lg:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span>
+                สร้างเกม <b className="text-white">{bootstrapNotice.gameName}</b> อัตโนมัติแล้ว! ได้ <b>Facts</b> + คำอ่าน <b>Glossary {bootstrapNotice.glossaryCount} คำ</b> พร้อมทำสคริปต์ทันที
               </span>
-              <input
-                type="text"
-                value={newGameName}
-                onChange={(e) => setNewGameName(e.target.value)}
-                placeholder="Game Name (e.g. GTA 6, Wuthering Waves, Arknights Endfield)"
-                className="min-w-[220px] flex-1 rounded-lg border border-[#283045] bg-[#090b10] px-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
-                required
-              />
-              <input
-                type="text"
-                value={newGameSubtitle}
-                onChange={(e) => setNewGameSubtitle(e.target.value)}
-                placeholder="Genre / Tagline (optional)"
-                className="min-w-[180px] flex-1 rounded-lg border border-[#283045] bg-[#090b10] px-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
-              />
+            </div>
+            <div className="flex items-center gap-2">
               <button
-                type="submit"
-                className="rounded-lg bg-[#e2c275] px-3.5 py-1.5 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f]"
+                type="button"
+                onClick={() => {
+                  setKnowledgeSubTab("facts");
+                  setActiveTab("knowledge");
+                  setBootstrapNotice(null);
+                }}
+                className="rounded-lg bg-emerald-500/20 px-2.5 py-1 font-medium text-emerald-200 hover:bg-emerald-500/30"
               >
-                Create Cartridge
+                ดู Facts & Glossary
               </button>
               <button
                 type="button"
-                onClick={() => setShowNewGameForm(false)}
-                className="rounded-lg border border-[#283045] px-3 py-1.5 text-xs text-slate-400 hover:text-white"
+                onClick={() => setBootstrapNotice(null)}
+                className="rounded p-1 text-emerald-300/70 hover:text-white"
               >
-                Cancel
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
-          </form>
-        )}
-      </header>
+          </div>
+        </div>
+      )}
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6">
@@ -1834,6 +1920,180 @@ export default function VoiceStudioApp({
           />
         )}
       </main>
+
+      {/* Add New Game Modal (1-Link AI Bootstrap or Manual) */}
+      {showNewGameForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#283045] bg-[#11141d] p-4 shadow-2xl sm:p-5">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-semibold text-white">
+                  เพิ่มเกมใหม่เข้า Studio
+                </h3>
+                <p className="text-xs text-slate-400">
+                  วางลิงก์ YouTube ของเกมแค่ลิงก์เดียว ให้ AI สร้าง Facts + Glossary ให้อัตโนมัติ
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={bootstrappingGame}
+                onClick={() => {
+                  setShowNewGameForm(false);
+                  setBootstrapError(null);
+                }}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-40"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Mode Switch */}
+            <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-[#222738] bg-[#090b10] p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setNewGameMode("url");
+                  setBootstrapError(null);
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 font-medium transition ${
+                  newGameMode === "url"
+                    ? "bg-[#e2c275] text-[#0b0d12]"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                สร้างจากลิงก์ (AI อัตโนมัติ)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewGameMode("manual");
+                  setBootstrapError(null);
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 font-medium transition ${
+                  newGameMode === "manual"
+                    ? "bg-white/15 text-white"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Gamepad2 className="h-3.5 w-3.5" />
+                กรอกชื่อเกมเอง
+              </button>
+            </div>
+
+            {newGameMode === "url" ? (
+              <form onSubmit={handleBootstrapGameFromUrl} className="flex flex-col gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
+                    ลิงก์ YouTube ของเกม (Trailer / Gameplay / ไกด์แนะนำเกม)
+                  </label>
+                  <div className="relative">
+                    <Youtube className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-rose-400" />
+                    <input
+                      type="text"
+                      value={newGameUrl}
+                      onChange={(e) => setNewGameUrl(e.target.value)}
+                      placeholder="https://youtu.be/... หรือลิงก์ YouTube สาธารณะ"
+                      className="w-full rounded-xl border border-[#283045] bg-[#090b10] py-2.5 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">
+                    ชื่อเกม (ไม่บังคับ — ปล่อยว่างให้ AI จับชื่อจากคลิปเอง)
+                  </label>
+                  <input
+                    type="text"
+                    value={newGameName}
+                    onChange={(e) => setNewGameName(e.target.value)}
+                    placeholder="เช่น Arknights: Endfield, GTA 6, Wuthering Waves"
+                    className="w-full rounded-xl border border-[#222738] bg-[#090b10] px-3 py-2 text-xs text-white placeholder-slate-600 outline-none focus:border-[#e2c275]"
+                  />
+                </div>
+
+                {bootstrapError && (
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 break-words [overflow-wrap:anywhere]">
+                    {bootstrapError}
+                  </div>
+                )}
+
+                <div className="mt-1 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={bootstrappingGame}
+                    onClick={() => setShowNewGameForm(false)}
+                    className="rounded-xl border border-[#283045] px-4 py-2 text-xs text-slate-300 hover:text-white disabled:opacity-40"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={bootstrappingGame || !newGameUrl.trim()}
+                    className="flex items-center gap-2 rounded-xl bg-[#e2c275] px-4 py-2.5 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] disabled:opacity-50"
+                  >
+                    {bootstrappingGame ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        กำลังดูคลิป & สร้าง Facts + Glossary...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4" />
+                        วิเคราะห์ & สร้างเกมเลย
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleCreateGame} className="flex flex-col gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
+                    ชื่อเกม
+                  </label>
+                  <input
+                    type="text"
+                    value={newGameName}
+                    onChange={(e) => setNewGameName(e.target.value)}
+                    placeholder="เช่น GTA 6, Wuthering Waves"
+                    className="w-full rounded-xl border border-[#283045] bg-[#090b10] px-3 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">
+                    แนวเกม / คำอธิบายสั้น ๆ (ไม่บังคับ)
+                  </label>
+                  <input
+                    type="text"
+                    value={newGameSubtitle}
+                    onChange={(e) => setNewGameSubtitle(e.target.value)}
+                    placeholder="เช่น Open-World Action RPG"
+                    className="w-full rounded-xl border border-[#222738] bg-[#090b10] px-3 py-2 text-xs text-white placeholder-slate-600 outline-none focus:border-[#e2c275]"
+                  />
+                </div>
+                <div className="mt-1 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowNewGameForm(false)}
+                    className="rounded-xl border border-[#283045] px-4 py-2 text-xs text-slate-300 hover:text-white"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-[#e2c275] px-4 py-2 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f]"
+                  >
+                    สร้างเกมเปล่า
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Blueprint Creator Modal */}
       {showBlueprintModal && (
