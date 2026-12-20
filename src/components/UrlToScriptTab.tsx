@@ -6,15 +6,22 @@ import {
   ArrowRight,
   BookOpenText,
   Check,
+  Eye,
+  Film,
   KeyRound,
   Link2,
   Loader2,
   Plus,
   Sparkles,
+  Volume2,
   Wand2,
   Youtube,
+  Zap,
 } from "lucide-react";
-import type { StoryAnalysisResponse } from "@/app/api/analyze-story/route";
+import type {
+  AnalysisMode,
+  StoryAnalysisResponse,
+} from "@/app/api/analyze-story/route";
 import { formatVoicePreset } from "@/lib/blueprints";
 import type {
   BlueprintId,
@@ -65,6 +72,7 @@ export default function UrlToScriptTab({
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Step 2: Compiled Story + Ideas
+  const [analysisMode, setAnalysisMode] = useState<AnalysisMode>("multimodal");
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<StoryAnalysisResponse | null>(null);
@@ -154,11 +162,20 @@ export default function UrlToScriptTab({
     }
   }
 
+  const canAnalyze =
+    analysisMode === "multimodal"
+      ? Boolean(urlInput.trim())
+      : transcript.trim().length >= 40;
+
   async function handleAnalyzeStory() {
-    if (transcript.trim().length < 40) {
+    if (analysisMode === "fast" && transcript.trim().length < 40) {
       setAnalyzeError(
-        "กรุณาดึงซับจากลิงก์ YouTube หรือวางข้อความ Transcript อย่างน้อย 1 ย่อหน้าก่อนครับ"
+        "โหมด Fast ต้องมีซับไตเติล/Transcript อย่างน้อย 1 ย่อหน้า หรือสลับเป็นโหมด Deep Multimodal เพื่อดูภาพ + ฟังเสียงจากลิงก์โดยตรงได้เลยครับ"
       );
+      return;
+    }
+    if (analysisMode === "multimodal" && !urlInput.trim()) {
+      setAnalyzeError("กรุณาวางลิงก์ YouTube สาธารณะก่อนครับ");
       return;
     }
     setAnalyzing(true);
@@ -177,6 +194,7 @@ export default function UrlToScriptTab({
           transcript,
           factsMarkdown: project.factsMarkdown,
           existingGlossaryTerms: project.glossary.map((g) => g.source),
+          analysisMode,
           apiKey: serverKeyConfigured ? undefined : clientApiKey.trim() || undefined,
         }),
       });
@@ -216,6 +234,13 @@ export default function UrlToScriptTab({
         .map((t) => `[${t.time}] ${t.phase}: ${t.summary}`)
         .join("\n");
 
+      const visualHighlightsText = (analysis.visualAndAudioHighlights ?? [])
+        .map(
+          (v) =>
+            `[${v.time}] Visual: ${v.visual} | Audio: ${v.audioCue} | Usage: ${v.whyUseIt}`
+        )
+        .join("\n");
+
       const res = await fetch("/api/generate-script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -231,6 +256,7 @@ export default function UrlToScriptTab({
           toneStyle,
           storySummary: analysis.storySummary,
           timelineText,
+          visualHighlightsText,
           transcriptExcerpt: transcript.slice(0, 12000),
           factsMarkdown: project.factsMarkdown,
           channelConfig,
@@ -417,12 +443,66 @@ export default function UrlToScriptTab({
         )}
 
         <textarea
-          rows={6}
+          rows={5}
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
-          placeholder="ซับไตเติลจาก YouTube จะปรากฏที่นี่อัตโนมัติ (หรือคุณสามารถวาง Transcript / ผลถอดฉากจาก Cardboard AI / เนื้อข่าวเกม ลงช่องนี้ตรง ๆ ได้เลย)"
+          placeholder="ซับไตเติลจาก YouTube จะปรากฏที่นี่ (ไม่บังคับหากใช้โหมด Deep Multimodal — แต่ถ้ากด 'ดึงซับจาก URL' ด้วย ระบบจะส่งทั้งภาพ + เสียง + ซับให้ Gemini เทียบพร้อมกันแม่นที่สุด!)"
           className="w-full resize-y rounded-xl border border-[#222738] bg-[#090b10] p-3 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 outline-none focus:border-[#e2c275]/60"
         />
+
+        {/* Analysis Mode Switcher (Multimodal vs Fast) */}
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setAnalysisMode("multimodal")}
+            className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+              analysisMode === "multimodal"
+                ? "border-[#e2c275] bg-[#e2c275]/10"
+                : "border-[#222738] bg-[#0a0c12] hover:border-[#343e59]"
+            }`}
+          >
+            <Film
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                analysisMode === "multimodal" ? "text-[#e2c275]" : "text-slate-400"
+              }`}
+            />
+            <div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                Deep Multimodal (ดูภาพ + ฟังเสียง + ซับ)
+                <span className="rounded bg-[#e2c275]/20 px-1.5 py-0.5 text-[10px] text-[#e2c275]">
+                  แม่นสุด
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
+                ให้ Gemini ดูภาพเกม ฟังเสียง/คัตซีน อ่าน UI บนจอ และแก้คำซับเพี้ยนได้เอง ใช้ได้แม้คลิปไม่มีซับ (แนะนำคลิปสาธารณะไม่เกิน ~15 นาที)
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAnalysisMode("fast")}
+            className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+              analysisMode === "fast"
+                ? "border-sky-400 bg-sky-500/10"
+                : "border-[#222738] bg-[#0a0c12] hover:border-[#343e59]"
+            }`}
+          >
+            <Zap
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                analysisMode === "fast" ? "text-sky-400" : "text-slate-400"
+              }`}
+            />
+            <div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                Fast Mode (ซับไตเติลล้วน)
+              </div>
+              <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
+                เร็วมาก (3–5 วิ) และประหยัดโควต้า API สูงสุด เหมาะกับคลิปสรุป/พอดแคสต์ยาว 20–60 นาที หรือข้อความที่วางเอง
+              </p>
+            </div>
+          </button>
+        </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -442,18 +522,22 @@ export default function UrlToScriptTab({
 
           <button
             onClick={handleAnalyzeStory}
-            disabled={analyzing || transcript.trim().length < 40}
+            disabled={analyzing || !canAnalyze}
             className="flex items-center gap-2 rounded-xl bg-[#e2c275] px-5 py-2.5 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {analyzing ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Gemini กำลังเรียบเรียงเนื้อเรื่อง & แตกไอเดีย...
+                {analysisMode === "multimodal"
+                  ? "Gemini กำลังดูภาพ + ฟังเสียง + เรียบเรียงเนื้อเรื่อง (~15–30 วิ)..."
+                  : "Gemini กำลังเรียบเรียงเนื้อเรื่อง & แตกไอเดีย..."}
               </>
             ) : (
               <>
                 <Sparkles className="h-4 w-4" />
-                เรียบเรียงเนื้อเรื่อง & เสนอ 4 ไอเดียตอน
+                {analysisMode === "multimodal"
+                  ? "วิเคราะห์ภาพ+เสียง & เสนอ 4 ไอเดียตอน"
+                  : "เรียบเรียงเนื้อเรื่อง & เสนอ 4 ไอเดียตอน"}
               </>
             )}
           </button>
@@ -473,13 +557,21 @@ export default function UrlToScriptTab({
           {/* Left: Compiled Story + Timeline + New Glossary */}
           <div className="flex flex-col gap-4 lg:col-span-5">
             <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
-              <div className="mb-3 flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-400 text-xs font-bold text-[#07111d]">
-                  2
-                </span>
-                <h3 className="text-sm font-semibold text-white">
-                  เนื้อเรื่องที่เรียบเรียงแล้ว
-                </h3>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-400 text-xs font-bold text-[#07111d]">
+                    2
+                  </span>
+                  <h3 className="text-sm font-semibold text-white">
+                    เนื้อเรื่องที่เรียบเรียงแล้ว
+                  </h3>
+                </div>
+                {analysis.modeUsed === "multimodal" && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#e2c275]/35 bg-[#e2c275]/10 px-2.5 py-0.5 text-[10px] font-medium text-[#e2c275]">
+                    <Film className="h-3 w-3" />
+                    Deep Multimodal (ภาพ+เสียง)
+                  </span>
+                )}
               </div>
 
               <h4 className="mb-2 text-base font-semibold text-[#e2c275]">
@@ -518,6 +610,45 @@ export default function UrlToScriptTab({
                   </div>
                 </div>
               )}
+
+              {/* Visual & Audio Highlights */}
+              {analysis.visualAndAudioHighlights &&
+                analysis.visualAndAudioHighlights.length > 0 && (
+                  <div className="mt-4 border-t border-[#1d2231] pt-3">
+                    <h5 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      <Eye className="h-3.5 w-3.5 text-[#e2c275]" />
+                      ช็อตภาพ & เสียงเด่นที่ถอดได้ (ใช้ตัดต่อ Cardboard)
+                    </h5>
+                    <div className="flex flex-col gap-2">
+                      {analysis.visualAndAudioHighlights.map((item, i) => (
+                        <div
+                          key={i}
+                          className="rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5 text-xs"
+                        >
+                          <div className="mb-1 flex items-center justify-between gap-2">
+                            <span className="rounded bg-[#e2c275]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#e2c275]">
+                              {item.time}
+                            </span>
+                            <span className="text-[10px] text-slate-500">
+                              {item.whyUseIt}
+                            </span>
+                          </div>
+                          <p className="text-slate-200">
+                            <span className="font-semibold text-sky-300">ภาพ: </span>
+                            {item.visual}
+                          </p>
+                          <p className="mt-0.5 flex items-start gap-1 text-slate-300">
+                            <Volume2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                            <span>
+                              <span className="font-semibold text-emerald-300">เสียง: </span>
+                              {item.audioCue}
+                            </span>
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
               {/* Retention Secrets */}
               {analysis.retentionSecrets?.length > 0 && (

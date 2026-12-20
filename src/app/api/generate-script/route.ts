@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
       toneStyle?: string;
       storySummary?: string;
       timelineText?: string;
+      visualHighlightsText?: string;
       transcriptExcerpt?: string;
       factsMarkdown?: string;
       channelConfig?: ChannelConfig;
@@ -105,6 +106,9 @@ ${(body.storySummary || "").slice(0, 4000)}
 
 Story Timeline:
 ${(body.timelineText || "").slice(0, 5000)}
+
+Observed Visual & Audio Highlights (use these to write sharp, accurate Visual Cues):
+${(body.visualHighlightsText || "(none)").slice(0, 3000)}
 
 Relevant Transcript Excerpt (for factual accuracy only — DO NOT copy phrasing):
 ${(body.transcriptExcerpt || "").slice(0, 12000)}
