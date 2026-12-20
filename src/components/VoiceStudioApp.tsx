@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   Check,
   Clapperboard,
@@ -18,6 +19,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Settings2,
   SmilePlus,
   Sparkles,
   Trash2,
@@ -57,7 +59,8 @@ import type {
 const PROJECTS_STORAGE_KEY = "game_voice_studio_state_v2";
 const CONFIG_STORAGE_KEY = "game_voice_studio_channel_config_v1";
 
-type ActiveTab = "url" | "studio" | "pipeline" | "glossary" | "facts" | "settings";
+type ActiveTab = "url" | "studio" | "pipeline" | "knowledge" | "settings";
+type KnowledgeSubTab = "glossary" | "facts";
 type OutputSubTab = "full" | "beats" | "cardboard";
 
 interface Props {
@@ -94,6 +97,8 @@ export default function VoiceStudioApp({
     initialProjects[0]?.slug ?? "silver-palace"
   );
   const [activeTab, setActiveTab] = useState<ActiveTab>("url");
+  const [knowledgeSubTab, setKnowledgeSubTab] =
+    useState<KnowledgeSubTab>("glossary");
   const [outputTab, setOutputTab] = useState<OutputSubTab>("full");
 
   const [langFilter, setLangFilter] = useState<"all" | ScriptLang>("all");
@@ -681,7 +686,7 @@ export default function VoiceStudioApp({
                 }`}
               >
                 <Wand2 className="h-3.5 w-3.5" />
-                URL → Script
+                1. สร้างจาก URL
               </button>
               <button
                 onClick={() => setActiveTab("studio")}
@@ -692,7 +697,7 @@ export default function VoiceStudioApp({
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
-                Scripts
+                2. สคริปต์ & เสียง
               </button>
               <button
                 onClick={() => setActiveTab("pipeline")}
@@ -703,40 +708,32 @@ export default function VoiceStudioApp({
                 }`}
               >
                 <KanbanSquare className="h-3.5 w-3.5" />
-                Pipeline
+                3. คิวงาน
               </button>
+
+              <span className="mx-1 h-4 w-px shrink-0 bg-[#262d42]" />
+
               <button
-                onClick={() => setActiveTab("glossary")}
+                onClick={() => setActiveTab("knowledge")}
                 className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
-                  activeTab === "glossary"
-                    ? "bg-[#e2c275] text-[#0b0d12]"
-                    : "text-slate-300 hover:text-white"
-                }`}
-              >
-                <Languages className="h-3.5 w-3.5" />
-                Glossary ({currentProject.glossary.length})
-              </button>
-              <button
-                onClick={() => setActiveTab("facts")}
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
-                  activeTab === "facts"
-                    ? "bg-[#e2c275] text-[#0b0d12]"
-                    : "text-slate-300 hover:text-white"
+                  activeTab === "knowledge"
+                    ? "bg-white/15 text-white"
+                    : "text-slate-400 hover:text-white"
                 }`}
               >
                 <BookOpen className="h-3.5 w-3.5" />
-                Facts
+                คลังเกม
               </button>
               <button
                 onClick={() => setActiveTab("settings")}
                 className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                   activeTab === "settings"
-                    ? "bg-[#e2c275] text-[#0b0d12]"
-                    : "text-slate-300 hover:text-white"
+                    ? "bg-white/15 text-white"
+                    : "text-slate-400 hover:text-white"
                 }`}
               >
-                <Lock className="h-3.5 w-3.5" />
-                Channel Lock
+                <Settings2 className="h-3.5 w-3.5" />
+                ตั้งค่าช่อง
               </button>
             </nav>
 
@@ -799,6 +796,14 @@ export default function VoiceStudioApp({
           <UrlToScriptTab
             project={currentProject}
             channelConfig={channelConfig}
+            onNavigate={(target) => {
+              if (target === "settings") {
+                setActiveTab("settings");
+              } else {
+                setKnowledgeSubTab(target);
+                setActiveTab("knowledge");
+              }
+            }}
             onAddGlossaryTerms={(newTerms) => {
               updateCurrentProject((proj) => {
                 const existingSet = new Set(
@@ -1393,6 +1398,27 @@ export default function VoiceStudioApp({
                         </button>
                       </div>
 
+                      {/* 1-Click Pipeline Handoff Shortcut */}
+                      {(currentScript.status === "idea" ||
+                        currentScript.status === "scripting") && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCurrentScript((s) => ({
+                              ...s,
+                              status: "voice_ready",
+                            }))
+                          }
+                          className="flex w-full items-center justify-between rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20"
+                        >
+                          <span>เจนเสียงใน ElevenLabs เสร็จแล้ว?</span>
+                          <span className="flex shrink-0 items-center gap-1 font-semibold">
+                            อัปเดตคิว: เจนเสียงแล้ว
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
+                        </button>
+                      )}
+
                       <div className="max-h-[34vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-xl border border-[#222738] bg-[#090b10] p-3.5 text-sm leading-relaxed text-slate-100 [overflow-wrap:anywhere]">
                         {ttsResult.fullText || (
                           <span className="text-slate-500">
@@ -1529,6 +1555,42 @@ export default function VoiceStudioApp({
                           </>
                         )}
                       </button>
+
+                      {currentScript.status === "voice_ready" && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCurrentScript((s) => ({
+                              ...s,
+                              status: "editing",
+                            }))
+                          }
+                          className="flex w-full items-center justify-between rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-medium text-violet-300 transition hover:bg-violet-500/20"
+                        >
+                          <span>ส่งเข้า Cardboard AI แล้ว?</span>
+                          <span className="flex shrink-0 items-center gap-1 font-semibold">
+                            อัปเดตคิว: ตัดต่อ Cardboard
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </span>
+                        </button>
+                      )}
+                      {currentScript.status === "editing" && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCurrentScript((s) => ({
+                              ...s,
+                              status: "published",
+                            }))
+                          }
+                          className="flex w-full items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+                        >
+                          <span>ตัดต่อเสร็จและลงช่องแล้ว?</span>
+                          <span className="flex shrink-0 items-center gap-1 font-semibold">
+                            ทำเครื่องหมาย: ลงช่องแล้ว ✓
+                          </span>
+                        </button>
+                      )}
                       <pre className="max-h-[44vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-xl border border-[#222738] bg-[#090b10] p-3.5 font-mono text-xs leading-relaxed text-slate-200 [overflow-wrap:anywhere]">
                         {cardboardPrompt}
                       </pre>
@@ -1555,174 +1617,215 @@ export default function VoiceStudioApp({
           />
         )}
 
-        {/* GLOSSARY TAB */}
-        {activeTab === "glossary" && (
-          <div className="mx-auto max-w-5xl rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
+        {/* GAME KNOWLEDGE HUB (Glossary + Facts combined) */}
+        {activeTab === "knowledge" && (
+          <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-4">
+            {/* Sub-tab switcher */}
+            <div className="flex flex-col gap-3 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
                 <h2 className="text-base font-semibold text-white">
-                  Pronunciation Glossary — {currentProject.name}
+                  คลังข้อมูลเกม — {currentProject.name}
                 </h2>
                 <p className="text-xs text-slate-400">
-                  แก้คำอ่านที่นี่แล้วหน้า ElevenLabs Exporter จะอัปเดตอัตโนมัติทันที
+                  ข้อมูลในหน้านี้ถูกดึงไปใช้ใน <b>1. สร้างจาก URL</b> (กัน AI มั่ว) และ <b>2. สคริปต์ & เสียง</b> (แปลงคำอ่าน ElevenLabs) อัตโนมัติ
                 </p>
               </div>
-              <button
-                onClick={() =>
-                  downloadTextFile(
-                    `${currentProject.slug}_glossary.json`,
-                    JSON.stringify(
-                      {
-                        game: currentProject.name,
-                        terms: currentProject.glossary,
-                      },
-                      null,
-                      2
-                    ),
-                    "application/json;charset=utf-8"
-                  )
-                }
-                className="flex items-center gap-1.5 rounded-lg border border-[#283045] bg-[#171b26] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Export glossary.json
-              </button>
+              <div className="flex shrink-0 rounded-xl border border-[#222738] bg-[#090b10] p-1">
+                <button
+                  onClick={() => setKnowledgeSubTab("glossary")}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    knowledgeSubTab === "glossary"
+                      ? "bg-[#e2c275] text-[#0b0d12]"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <Languages className="h-3.5 w-3.5" />
+                  คำอ่าน Glossary ({currentProject.glossary.length})
+                </button>
+                <button
+                  onClick={() => setKnowledgeSubTab("facts")}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    knowledgeSubTab === "facts"
+                      ? "bg-[#e2c275] text-[#0b0d12]"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  ข้อมูลเกม Facts
+                </button>
+              </div>
             </div>
 
-            <form
-              onSubmit={handleAddGlossaryTerm}
-              className="mb-4 grid grid-cols-1 gap-2 rounded-xl border border-[#222738] bg-[#0a0c12] p-3 sm:grid-cols-4"
-            >
-              <input
-                type="text"
-                value={newTermSource}
-                onChange={(e) => setNewTermSource(e.target.value)}
-                placeholder="Original Term (e.g. Silvernia)"
-                className="rounded-lg border border-[#283045] bg-[#11141d] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
-                required
-              />
-              <input
-                type="text"
-                value={newTermTh}
-                onChange={(e) => setNewTermTh(e.target.value)}
-                placeholder="Thai TTS (เช่น ซิลเวอร์เนีย)"
-                className="rounded-lg border border-[#283045] bg-[#11141d] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
-              />
-              <input
-                type="text"
-                value={newTermEn}
-                onChange={(e) => setNewTermEn(e.target.value)}
-                placeholder="English TTS (e.g. Silver-nee-ah)"
-                className="rounded-lg border border-[#283045] bg-[#11141d] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
-              />
-              <button
-                type="submit"
-                className="flex items-center justify-center gap-1.5 rounded-lg bg-[#e2c275] px-3 py-2 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Term
-              </button>
-            </form>
+            {knowledgeSubTab === "glossary" && (
+              <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-white">
+                      พจนานุกรมคำอ่าน (Pronunciation Glossary)
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      แปลงชื่อเฉพาะในสคริปต์เป็นคำอ่านภาษาไทย/อังกฤษให้ ElevenLabs ออกเสียงเป๊ะ
+                    </p>
+                  </div>
+                  <button
+                    onClick={() =>
+                      downloadTextFile(
+                        `${currentProject.slug}_glossary.json`,
+                        JSON.stringify(
+                          {
+                            game: currentProject.name,
+                            terms: currentProject.glossary,
+                          },
+                          null,
+                          2
+                        ),
+                        "application/json;charset=utf-8"
+                      )
+                    }
+                    className="flex items-center gap-1.5 rounded-lg border border-[#283045] bg-[#171b26] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export glossary.json
+                  </button>
+                </div>
 
-            <div className="relative mb-3">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-              <input
-                type="text"
-                value={glossarySearch}
-                onChange={(e) => setGlossarySearch(e.target.value)}
-                placeholder="ค้นหาคำศัพท์..."
-                className="w-full rounded-lg border border-[#222738] bg-[#090b10] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
-              />
-            </div>
+                <form
+                  onSubmit={handleAddGlossaryTerm}
+                  className="mb-4 grid grid-cols-1 gap-2 rounded-xl border border-[#222738] bg-[#0a0c12] p-3 sm:grid-cols-4"
+                >
+                  <input
+                    type="text"
+                    value={newTermSource}
+                    onChange={(e) => setNewTermSource(e.target.value)}
+                    placeholder="Original Term (e.g. Silvernia)"
+                    className="rounded-lg border border-[#283045] bg-[#11141d] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+                    required
+                  />
+                  <input
+                    type="text"
+                    value={newTermTh}
+                    onChange={(e) => setNewTermTh(e.target.value)}
+                    placeholder="Thai TTS (เช่น ซิลเวอร์เนีย)"
+                    className="rounded-lg border border-[#283045] bg-[#11141d] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+                  />
+                  <input
+                    type="text"
+                    value={newTermEn}
+                    onChange={(e) => setNewTermEn(e.target.value)}
+                    placeholder="English TTS (e.g. Silver-nee-ah)"
+                    className="rounded-lg border border-[#283045] bg-[#11141d] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+                  />
+                  <button
+                    type="submit"
+                    className="flex items-center justify-center gap-1.5 rounded-lg bg-[#e2c275] px-3 py-2 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Term
+                  </button>
+                </form>
 
-            <div className="max-h-[55vh] overflow-auto rounded-xl border border-[#222738]">
-              <table className="w-full min-w-[540px] text-left text-xs">
-                <thead className="sticky top-0 bg-[#171b26] text-[11px] uppercase text-slate-400">
-                  <tr>
-                    <th className="px-3 py-2.5">Source Term</th>
-                    <th className="px-3 py-2.5">Thai TTS (TH)</th>
-                    <th className="px-3 py-2.5">English TTS (EN)</th>
-                    <th className="w-10 px-2 py-2.5"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#1d2231] bg-[#0b0d12]">
-                  {filteredGlossary.map((term) => {
-                    const realIdx = currentProject.glossary.findIndex(
-                      (g) => g.source === term.source
-                    );
-                    return (
-                      <tr key={term.source} className="hover:bg-[#111521]">
-                        <td className="px-3 py-2 font-mono font-medium text-white">
-                          {term.source}
-                        </td>
-                        <td className="px-3 py-2">
-                          <input
-                            type="text"
-                            value={term.th_tts}
-                            onChange={(e) =>
-                              handleUpdateGlossaryTerm(
-                                realIdx,
-                                "th_tts",
-                                e.target.value
-                              )
-                            }
-                            className="w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-[#e2c275] outline-none focus:border-[#283045] focus:bg-[#090b10]"
-                          />
-                        </td>
-                        <td className="px-3 py-2">
-                          <input
-                            type="text"
-                            value={term.en_tts}
-                            onChange={(e) =>
-                              handleUpdateGlossaryTerm(
-                                realIdx,
-                                "en_tts",
-                                e.target.value
-                              )
-                            }
-                            className="w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-slate-300 outline-none focus:border-[#283045] focus:bg-[#090b10]"
-                          />
-                        </td>
-                        <td className="px-2 py-2 text-right">
-                          <button
-                            onClick={() => handleDeleteGlossaryTerm(term.source)}
-                            className="p-1 text-slate-600 hover:text-rose-400"
-                            title="Remove term"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </td>
+                <div className="relative mb-3">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+                  <input
+                    type="text"
+                    value={glossarySearch}
+                    onChange={(e) => setGlossarySearch(e.target.value)}
+                    placeholder="ค้นหาคำศัพท์..."
+                    className="w-full rounded-lg border border-[#222738] bg-[#090b10] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+                  />
+                </div>
+
+                <div className="max-h-[55vh] overflow-auto rounded-xl border border-[#222738]">
+                  <table className="w-full min-w-[540px] text-left text-xs">
+                    <thead className="sticky top-0 bg-[#171b26] text-[11px] uppercase text-slate-400">
+                      <tr>
+                        <th className="px-3 py-2.5">Source Term</th>
+                        <th className="px-3 py-2.5">Thai TTS (TH)</th>
+                        <th className="px-3 py-2.5">English TTS (EN)</th>
+                        <th className="w-10 px-2 py-2.5"></th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                    </thead>
+                    <tbody className="divide-y divide-[#1d2231] bg-[#0b0d12]">
+                      {filteredGlossary.map((term) => {
+                        const realIdx = currentProject.glossary.findIndex(
+                          (g) => g.source === term.source
+                        );
+                        return (
+                          <tr key={term.source} className="hover:bg-[#111521]">
+                            <td className="px-3 py-2 font-mono font-medium text-white">
+                              {term.source}
+                            </td>
+                            <td className="px-3 py-2">
+                              <input
+                                type="text"
+                                value={term.th_tts}
+                                onChange={(e) =>
+                                  handleUpdateGlossaryTerm(
+                                    realIdx,
+                                    "th_tts",
+                                    e.target.value
+                                  )
+                                }
+                                className="w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-[#e2c275] outline-none focus:border-[#283045] focus:bg-[#090b10]"
+                              />
+                            </td>
+                            <td className="px-3 py-2">
+                              <input
+                                type="text"
+                                value={term.en_tts}
+                                onChange={(e) =>
+                                  handleUpdateGlossaryTerm(
+                                    realIdx,
+                                    "en_tts",
+                                    e.target.value
+                                  )
+                                }
+                                className="w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-slate-300 outline-none focus:border-[#283045] focus:bg-[#090b10]"
+                              />
+                            </td>
+                            <td className="px-2 py-2 text-right">
+                              <button
+                                onClick={() =>
+                                  handleDeleteGlossaryTerm(term.source)
+                                }
+                                className="p-1 text-slate-600 hover:text-rose-400"
+                                title="Remove term"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
-        {/* FACTS TAB */}
-        {activeTab === "facts" && (
-          <div className="mx-auto max-w-4xl rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
-            <div className="mb-3">
-              <h2 className="text-base font-semibold text-white">
-                Game Facts & Lore Reference — {currentProject.name}
-              </h2>
-              <p className="text-xs text-slate-400">
-                คลังข้อมูลอ้างอิงเฉพาะเกม (Cartridge Knowledge Base)
-              </p>
-            </div>
-            <textarea
-              rows={24}
-              value={currentProject.factsMarkdown}
-              onChange={(e) =>
-                updateCurrentProject((p) => ({
-                  ...p,
-                  factsMarkdown: e.target.value,
-                }))
-              }
-              className="w-full rounded-xl border border-[#222738] bg-[#090b10] p-4 font-mono text-xs leading-relaxed text-slate-200 outline-none focus:border-[#e2c275]/60"
-            />
+            {knowledgeSubTab === "facts" && (
+              <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5">
+                <div className="mb-3">
+                  <h3 className="text-sm font-semibold text-white">
+                    ข้อมูลจริงของเกม (Game Facts & Lore)
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Gemini จะอ่านข้อมูลในช่องนี้ทุกครั้งที่วิเคราะห์ลิงก์และเขียนสคริปต์ในขั้น 1 เพื่อให้เนื้อหาแม่นยำตามแพตช์ล่าสุด
+                  </p>
+                </div>
+                <textarea
+                  rows={22}
+                  value={currentProject.factsMarkdown}
+                  onChange={(e) =>
+                    updateCurrentProject((p) => ({
+                      ...p,
+                      factsMarkdown: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl border border-[#222738] bg-[#090b10] p-4 font-mono text-xs leading-relaxed text-slate-200 outline-none focus:border-[#e2c275]/60"
+                />
+              </div>
+            )}
           </div>
         )}
 

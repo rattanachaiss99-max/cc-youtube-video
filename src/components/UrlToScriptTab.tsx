@@ -4,13 +4,16 @@ import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
+  BookOpen,
   BookOpenText,
   Check,
   Eye,
   Film,
   KeyRound,
+  Languages,
   Link2,
   Loader2,
+  Lock,
   Plus,
   Sparkles,
   Volume2,
@@ -40,6 +43,7 @@ interface Props {
   channelConfig: ChannelConfig;
   onAddGlossaryTerms: (terms: GlossaryTerm[]) => void;
   onScriptGenerated: (script: GameScript) => void;
+  onNavigate: (target: "glossary" | "facts" | "settings") => void;
 }
 
 const TONE_OPTIONS = [
@@ -53,6 +57,7 @@ export default function UrlToScriptTab({
   channelConfig,
   onAddGlossaryTerms,
   onScriptGenerated,
+  onNavigate,
 }: Props) {
   // Server key status + optional browser key
   const [serverKeyConfigured, setServerKeyConfigured] = useState<boolean | null>(
@@ -320,34 +325,72 @@ export default function UrlToScriptTab({
   return (
     <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-5">
       {/* Top Step Progress & Gemini Key Status */}
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Wand2 className="h-4 w-4 shrink-0 text-[#e2c275]" />
-            <h2 className="truncate text-sm font-semibold text-white sm:text-base">
-              URL → Script ({project.name})
-            </h2>
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] px-4 py-3.5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Wand2 className="h-4 w-4 shrink-0 text-[#e2c275]" />
+              <h2 className="truncate text-sm font-semibold text-white sm:text-base">
+                1. สร้างจาก URL ({project.name})
+              </h2>
+            </div>
+            <p className="mt-0.5 hidden text-xs text-slate-400 sm:block">
+              วางลิงก์ YouTube → เรียบเรียงเนื้อเรื่อง + แตก 4 ไอเดีย → กดสร้างสคริปต์ส่งต่อไปขั้น 2 อัตโนมัติ
+            </p>
           </div>
-          <p className="mt-0.5 hidden text-xs text-slate-400 sm:block">
-            วางลิงก์ YouTube → เรียบเรียงเนื้อเรื่อง + แตก 4 ไอเดีย → สร้างสคริปต์พูดเข้า Studio ทันที
-          </p>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {serverKeyConfigured ? (
+              <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+                <Check className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Gemini Env พร้อมใช้ ({geminiModel})</span>
+              </span>
+            ) : (
+              <button
+                onClick={() => setShowKeyInput((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300 transition hover:bg-amber-500/20"
+              >
+                <KeyRound className="h-3.5 w-3.5 shrink-0" />
+                {clientApiKey ? "ใช้ Gemini Key ในเบราว์เซอร์ ✓" : "ตั้งค่า Gemini API Key"}
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {serverKeyConfigured ? (
-            <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-              <Check className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Gemini Env พร้อมใช้ ({geminiModel})</span>
+        {/* Live Connected Context Strip (shows how other menus feed into URL -> Script) */}
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-[#22283a] pt-2.5 text-[11px]">
+          <span className="text-slate-500">เชื่อมข้อมูลอัตโนมัติ:</span>
+          <button
+            type="button"
+            onClick={() => onNavigate("facts")}
+            className="inline-flex items-center gap-1 rounded-md border border-[#262d42] bg-[#0b0e16] px-2 py-0.5 text-slate-300 transition hover:border-[#e2c275]/50 hover:text-white"
+            title="คลิกเพื่อแก้ไขคลังข้อมูลเกม (Facts)"
+          >
+            <BookOpen className="h-3 w-3 text-sky-400" />
+            <span>
+              Facts: {project.factsMarkdown.trim().length > 60 ? "พร้อมใช้ ✓" : "ยังว่าง"}
             </span>
-          ) : (
-            <button
-              onClick={() => setShowKeyInput((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300 transition hover:bg-amber-500/20"
-            >
-              <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              {clientApiKey ? "ใช้ Gemini Key ในเบราว์เซอร์ ✓" : "ตั้งค่า Gemini API Key"}
-            </button>
-          )}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("glossary")}
+            className="inline-flex items-center gap-1 rounded-md border border-[#262d42] bg-[#0b0e16] px-2 py-0.5 text-slate-300 transition hover:border-[#e2c275]/50 hover:text-white"
+            title="คลิกเพื่อแก้ไขพจนานุกรมคำอ่าน (Glossary)"
+          >
+            <Languages className="h-3 w-3 text-emerald-400" />
+            <span>Glossary: {project.glossary.length} คำ</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("settings")}
+            className="inline-flex items-center gap-1 rounded-md border border-[#262d42] bg-[#0b0e16] px-2 py-0.5 text-slate-300 transition hover:border-[#e2c275]/50 hover:text-white"
+            title="คลิกเพื่อตั้งค่าโมเดลและเกณฑ์ความยาวประจำช่อง"
+          >
+            <Lock className="h-3 w-3 text-[#e2c275]" />
+            <span>
+              ช่องล็อก: {channelConfig.voiceProfile.defaultModel === "eleven_v3" ? "Eleven v3" : channelConfig.voiceProfile.defaultModel === "eleven_flash_v2_5" ? "Flash v2.5" : "Multilingual v2"}
+            </span>
+          </button>
         </div>
       </div>
 
