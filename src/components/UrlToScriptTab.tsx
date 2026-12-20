@@ -8,10 +8,10 @@ import {
   BookOpenText,
   Check,
   Eye,
+  FileText,
   Film,
   KeyRound,
   Languages,
-  Link2,
   Loader2,
   Lock,
   Plus,
@@ -20,7 +20,6 @@ import {
   Volume2,
   Wand2,
   Youtube,
-  Zap,
 } from "lucide-react";
 import type {
   AnalysisMode,
@@ -83,14 +82,11 @@ export default function UrlToScriptTab({
   const [clientApiKey, setClientApiKey] = useState("");
   const [showKeyInput, setShowKeyInput] = useState(false);
 
-  // Step 1: URL & Transcript
+  // Step 1: URL (Direct Gemini Multimodal) OR Manual Text (Fast Mode)
   const [urlInput, setUrlInput] = useState("");
   const [videoTitle, setVideoTitle] = useState("");
   const [videoAuthor, setVideoAuthor] = useState("");
   const [transcript, setTranscript] = useState("");
-  const [fetchLoading, setFetchLoading] = useState(false);
-  const [fetchWarning, setFetchWarning] = useState<string | null>(null);
-  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Step 2: Compiled Story + Ideas
   const [analysisMode, setAnalysisMode] = useState<AnalysisMode>("multimodal");
@@ -223,8 +219,6 @@ export default function UrlToScriptTab({
     setFactsProposal(null);
     setFactsMergedDone(false);
     setFactsMergeError(null);
-    setFetchWarning(null);
-    setFetchError(null);
     setAnalyzeError(null);
     setGenerateError(null);
     try {
@@ -244,57 +238,16 @@ export default function UrlToScriptTab({
     }
   }
 
-  async function handleFetchUrl(e: React.FormEvent) {
-    e.preventDefault();
-    if (!urlInput.trim()) return;
-    setFetchLoading(true);
-    setFetchError(null);
-    setFetchWarning(null);
-    setAnalyzeError(null);
-
-    try {
-      const res = await fetch("/api/fetch-url", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: urlInput.trim() }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        title?: string;
-        author?: string;
-        transcript?: string;
-        warning?: string | null;
-      };
-      if (!res.ok || data.error) {
-        throw new Error(data.error || "ดึงข้อมูลจากลิงก์ไม่สำเร็จ");
-      }
-      setVideoTitle(data.title ?? "");
-      setVideoAuthor(data.author ?? "");
-      if (data.transcript) {
-        setTranscript(data.transcript);
-      }
-      if (data.warning) {
-        setFetchWarning(data.warning);
-      }
-    } catch (err) {
-      setFetchError(
-        err instanceof Error ? err.message : "ดึงข้อมูลจากลิงก์ไม่สำเร็จ"
-      );
-    } finally {
-      setFetchLoading(false);
-    }
-  }
-
   const canAnalyze =
     analysisMode === "multimodal"
       ? Boolean(urlInput.trim())
       : transcript.trim().length >= 40;
 
-  async function handleAnalyzeStory() {
+  async function handleAnalyzeStory(e?: React.FormEvent) {
+    if (e) e.preventDefault();
     if (analysisMode === "fast" && transcript.trim().length < 40) {
       setAnalyzeError(
-        "โหมด Fast ต้องมีซับไตเติล/Transcript อย่างน้อย 1 ย่อหน้า หรือสลับเป็นโหมด Deep Multimodal เพื่อดูภาพ + ฟังเสียงจากลิงก์โดยตรงได้เลยครับ"
+        "กรุณาวางข้อความ / Transcript / Cardboard Breakdown อย่างน้อย 1 ย่อหน้าครับ"
       );
       return;
     }
@@ -313,9 +266,9 @@ export default function UrlToScriptTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           gameName: project.name,
-          videoTitle,
+          videoTitle: analysisMode === "multimodal" ? undefined : videoTitle,
           videoUrl: urlInput.trim() || undefined,
-          transcript,
+          transcript: analysisMode === "fast" ? transcript : "",
           factsMarkdown: project.factsMarkdown,
           existingGlossaryTerms: project.glossary.map((g) => g.source),
           analysisMode,
@@ -325,11 +278,15 @@ export default function UrlToScriptTab({
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
+        videoTitle?: string;
+        videoAuthor?: string;
         analysis?: StoryAnalysisResponse;
       };
       if (!res.ok || data.error || !data.analysis) {
         throw new Error(data.error || "เรียบเรียงเนื้อเรื่องไม่สำเร็จ");
       }
+      if (data.videoTitle) setVideoTitle(data.videoTitle);
+      if (data.videoAuthor) setVideoAuthor(data.videoAuthor);
       setAnalysis(data.analysis);
       setGeneratedIdeaKeys([]);
       setFactsProposal(null);
@@ -599,141 +556,94 @@ export default function UrlToScriptTab({
         </div>
       )}
 
-      {/* STEP 1: Paste URL & Extract Transcript */}
-      <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
-        <div className="mb-3 flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#e2c275] text-xs font-bold text-[#0b0d12]">
-            1
-          </span>
-          <h3 className="text-sm font-semibold text-white">
-            วางลิงก์ YouTube คลิปตัวอย่าง (หรือวาง Transcript / Cardboard Breakdown)
-          </h3>
+      {/* STEP 1: Direct YouTube Link (Gemini Multimodal) OR Manual Text */}
+      <form
+        onSubmit={handleAnalyzeStory}
+        className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5"
+      >
+        <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e2c275] text-xs font-bold text-[#0b0d12]">
+              1
+            </span>
+            <h3 className="text-sm font-semibold text-white">
+              {analysisMode === "multimodal"
+                ? "วางลิงก์ YouTube แล้วกดวิเคราะห์ได้ทันที (ผ่าน Gemini โดยตรง)"
+                : "วางข้อความ / Transcript / Cardboard Breakdown"}
+            </h3>
+          </div>
+
+          <div className="flex shrink-0 rounded-xl border border-[#222738] bg-[#090b10] p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setAnalysisMode("multimodal");
+                setAnalyzeError(null);
+              }}
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition ${
+                analysisMode === "multimodal"
+                  ? "bg-[#e2c275] text-[#0b0d12]"
+                  : "text-slate-300 hover:text-white"
+              }`}
+            >
+              <Film className="h-3.5 w-3.5" />
+              ลิงก์ YouTube (ดูภาพ+ฟังเสียง)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAnalysisMode("fast");
+                setAnalyzeError(null);
+              }}
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition ${
+                analysisMode === "fast"
+                  ? "bg-sky-400 text-[#06111d]"
+                  : "text-slate-300 hover:text-white"
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              วางข้อความเอง
+            </button>
+          </div>
         </div>
 
-        <form
-          onSubmit={handleFetchUrl}
-          className="mb-3 flex flex-col gap-2 sm:flex-row"
-        >
-          <div className="relative flex-1">
-            <Youtube className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-rose-400" />
-            <input
-              type="text"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              placeholder="https://youtu.be/4dWMRo27wmI หรือลิงก์ YouTube / Shorts ใดก็ได้"
-              className="w-full rounded-xl border border-[#252c40] bg-[#090b10] py-2.5 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275] sm:text-sm"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={fetchLoading || !urlInput.trim()}
-            className="flex items-center justify-center gap-2 rounded-xl border border-[#2c3550] bg-[#191f2e] px-4 py-2.5 text-xs font-semibold text-white transition hover:border-[#e2c275]/60 hover:bg-[#222a3e] disabled:opacity-50"
-          >
-            {fetchLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                กำลังดึงข้อมูล...
-              </>
-            ) : (
-              <>
-                <Link2 className="h-4 w-4 text-[#e2c275]" />
-                ดึงซับจาก URL
-              </>
-            )}
-          </button>
-        </form>
-
-        {videoTitle && (
-          <div className="mb-3 flex flex-col gap-1.5 rounded-xl border border-[#22293d] bg-[#0b0e15] px-3.5 py-2 text-xs sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 break-words [overflow-wrap:anywhere]">
-              <span className="font-semibold text-white">{videoTitle}</span>
-              {videoAuthor && (
-                <span className="ml-2 text-slate-400">by {videoAuthor}</span>
-              )}
+        {analysisMode === "multimodal" ? (
+          <div className="mb-3 flex flex-col gap-2">
+            <div className="relative">
+              <Youtube className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-rose-400" />
+              <input
+                type="text"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                placeholder="https://youtu.be/4dWMRo27wmI หรือลิงก์ YouTube / Shorts สาธารณะ"
+                className="w-full rounded-xl border border-[#252c40] bg-[#090b10] py-2.5 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275] sm:text-sm"
+              />
             </div>
-            {transcript && (
-              <span className="shrink-0 font-mono text-[11px] text-emerald-400">
-                ดึง Transcript แล้ว ({transcript.length.toLocaleString()} chars)
-              </span>
+            <p className="text-[11px] text-slate-400">
+              ส่งลิงก์ให้ <b className="text-[#e2c275]">Gemini 2.5 Flash</b> ดูภาพและฟังเสียงตรงจากฝั่ง Google (ไม่ดึงซับผ่าน IP เซิร์ฟเวอร์ จึงไม่โดน YouTube บล็อก และใช้ได้แม้คลิปไม่มีซับ)
+            </p>
+            {videoTitle && (
+              <div className="flex flex-col gap-1 rounded-xl border border-[#22293d] bg-[#0b0e15] px-3.5 py-2 text-xs sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 break-words [overflow-wrap:anywhere]">
+                  <span className="font-semibold text-white">{videoTitle}</span>
+                  {videoAuthor && (
+                    <span className="ml-2 text-slate-400">by {videoAuthor}</span>
+                  )}
+                </div>
+              </div>
             )}
           </div>
-        )}
-
-        {fetchWarning && (
-          <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{fetchWarning}</span>
+        ) : (
+          <div className="mb-3 flex flex-col gap-2">
+            <textarea
+              rows={6}
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              placeholder="วาง Transcript, ผลถอดฉากจาก Cardboard AI, Patch Notes หรือเนื้อข่าวเกมที่นี่ได้เลย (เหมาะกับคลิปยาว 30–60 นาที หรือแหล่งข้อมูลที่ไม่ใช่ YouTube)"
+              className="w-full resize-y rounded-xl border border-[#222738] bg-[#090b10] p-3 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 outline-none focus:border-[#e2c275]/60"
+            />
           </div>
         )}
-
-        {fetchError && (
-          <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{fetchError}</span>
-          </div>
-        )}
-
-        <textarea
-          rows={5}
-          value={transcript}
-          onChange={(e) => setTranscript(e.target.value)}
-          placeholder="ซับไตเติลจาก YouTube จะปรากฏที่นี่ (ไม่บังคับหากใช้โหมด Deep Multimodal — แต่ถ้ากด 'ดึงซับจาก URL' ด้วย ระบบจะส่งทั้งภาพ + เสียง + ซับให้ Gemini เทียบพร้อมกันแม่นที่สุด!)"
-          className="w-full resize-y rounded-xl border border-[#222738] bg-[#090b10] p-3 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 outline-none focus:border-[#e2c275]/60"
-        />
-
-        {/* Analysis Mode Switcher (Multimodal vs Fast) */}
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => setAnalysisMode("multimodal")}
-            className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
-              analysisMode === "multimodal"
-                ? "border-[#e2c275] bg-[#e2c275]/10"
-                : "border-[#222738] bg-[#0a0c12] hover:border-[#343e59]"
-            }`}
-          >
-            <Film
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                analysisMode === "multimodal" ? "text-[#e2c275]" : "text-slate-400"
-              }`}
-            />
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                Deep Multimodal (ดูภาพ + ฟังเสียง + ซับ)
-                <span className="rounded bg-[#e2c275]/20 px-1.5 py-0.5 text-[10px] text-[#e2c275]">
-                  แม่นสุด
-                </span>
-              </div>
-              <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
-                ให้ Gemini ดูภาพเกม ฟังเสียง/คัตซีน อ่าน UI บนจอ และแก้คำซับเพี้ยนได้เอง ใช้ได้แม้คลิปไม่มีซับ (แนะนำคลิปสาธารณะไม่เกิน ~15 นาที)
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAnalysisMode("fast")}
-            className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
-              analysisMode === "fast"
-                ? "border-sky-400 bg-sky-500/10"
-                : "border-[#222738] bg-[#0a0c12] hover:border-[#343e59]"
-            }`}
-          >
-            <Zap
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                analysisMode === "fast" ? "text-sky-400" : "text-slate-400"
-              }`}
-            />
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                Fast Mode (ซับไตเติลล้วน)
-              </div>
-              <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
-                เร็วมาก (3–5 วิ) และประหยัดโควต้า API สูงสุด เหมาะกับคลิปสรุป/พอดแคสต์ยาว 20–60 นาที หรือข้อความที่วางเอง
-              </p>
-            </div>
-          </button>
-        </div>
 
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs text-slate-400 sm:flex-row sm:items-center sm:gap-2">
@@ -752,7 +662,7 @@ export default function UrlToScriptTab({
           </div>
 
           <button
-            onClick={handleAnalyzeStory}
+            type="submit"
             disabled={analyzing || !canAnalyze}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#e2c275] px-5 py-2.5 text-center text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:text-sm"
           >
@@ -761,7 +671,7 @@ export default function UrlToScriptTab({
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                 <span>
                   {analysisMode === "multimodal"
-                    ? "กำลังดูภาพ + ฟังเสียง + เรียบเรียง..."
+                    ? "Gemini กำลังดูภาพ + ฟังเสียง + เรียบเรียง (~15–30 วิ)..."
                     : "กำลังเรียบเรียงเนื้อเรื่อง..."}
                 </span>
               </>
@@ -770,8 +680,8 @@ export default function UrlToScriptTab({
                 <Sparkles className="h-4 w-4 shrink-0" />
                 <span>
                   {analysisMode === "multimodal"
-                    ? "วิเคราะห์ภาพ+เสียง & เสนอ 4 ไอเดียตอน"
-                    : "เรียบเรียงเนื้อเรื่อง & เสนอ 4 ไอเดียตอน"}
+                    ? "วิเคราะห์คลิป & เสนอ 4 ไอเดียตอน"
+                    : "เรียบเรียงข้อความ & เสนอ 4 ไอเดียตอน"}
                 </span>
               </>
             )}
@@ -784,7 +694,7 @@ export default function UrlToScriptTab({
             <span className="min-w-0 break-words [overflow-wrap:anywhere]">{analyzeError}</span>
           </div>
         )}
-      </div>
+      </form>
 
       {/* STEP 2 & 3: Compiled Story + Episode Idea Cards */}
       {analysis && (

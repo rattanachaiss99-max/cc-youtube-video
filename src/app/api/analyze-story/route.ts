@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callGeminiJson, resolveGeminiApiKey } from "@/lib/geminiServer";
-import { normalizeYouTubeWatchUrl } from "@/lib/youtube";
+import { fetchYouTubeOembed, normalizeYouTubeWatchUrl } from "@/lib/youtube";
 import type { BlueprintId, GlossaryTerm, ScriptFormat } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -99,6 +99,15 @@ export async function POST(req: NextRequest) {
     const truncatedFacts = (body.factsMarkdown ?? "").slice(0, 6000);
     const existingTerms = (body.existingGlossaryTerms ?? []).slice(0, 120);
 
+    // Fetch clean video title & channel via lightweight oEmbed (no caption scraping)
+    let resolvedTitle = body.videoTitle?.trim() || "";
+    let resolvedAuthor = "";
+    if (canonicalYt && !resolvedTitle) {
+      const oembed = await fetchYouTubeOembed(canonicalYt);
+      if (oembed?.title) resolvedTitle = oembed.title;
+      if (oembed?.author_name) resolvedAuthor = oembed.author_name;
+    }
+
     const multimodalExtraInstructions =
       requestedMode === "multimodal"
         ? `
@@ -134,7 +143,7 @@ CRITICAL RULES:
         : "FAST (Subtitle/Transcript Only)"
     }
 Game: ${gameName}
-Reference Video Title: ${body.videoTitle || "Unknown"}
+Reference Video Title: ${resolvedTitle || "Unknown"}
 Reference URL: ${canonicalYt || body.videoUrl || "N/A"}
 
 Existing Glossary Terms (skip these): ${existingTerms.join(", ") || "None"}
@@ -200,6 +209,8 @@ Return JSON with this exact structure:
 
     return NextResponse.json({
       ok: true,
+      videoTitle: resolvedTitle || undefined,
+      videoAuthor: resolvedAuthor || undefined,
       analysis: {
         ...result,
         modeUsed: requestedMode,
