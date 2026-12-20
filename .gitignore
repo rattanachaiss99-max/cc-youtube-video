@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js / Vercel
+.next/
+out/
+.vercel
+
+# Env
+.env
+.env*.local
+
+# Large media & temporary downloads (keep scripts, glossary, facts, exports)
+games/*/media/**/*.mp4
+games/*/media/**/*.mov
+games/*/media/**/*.wav
+games/*/media/**/*.mp3
+games/*/inbox/**/*.vtt
+games/*/inbox/**/*.mp4
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

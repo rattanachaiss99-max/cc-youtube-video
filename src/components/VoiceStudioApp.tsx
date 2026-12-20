@@ -1,0 +1,1267 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  BookOpen,
+  Check,
+  Clapperboard,
+  Clock,
+  Copy,
+  Download,
+  FileText,
+  Gamepad2,
+  Languages,
+  Mic,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Trash2,
+  Volume2,
+} from "lucide-react";
+import {
+  buildCardboardEditPrompt,
+  buildTtsExport,
+  serializeScriptToMarkdown,
+} from "@/lib/ttsEngine";
+import type {
+  GameProject,
+  GameScript,
+  GlossaryTerm,
+  ScriptBeat,
+  ScriptFormat,
+  ScriptLang,
+} from "@/lib/types";
+
+const STORAGE_KEY = "game_voice_studio_state_v1";
+
+type ActiveTab = "studio" | "glossary" | "facts";
+type OutputSubTab = "full" | "beats" | "cardboard";
+
+interface Props {
+  initialProjects: GameProject[];
+}
+
+function downloadTextFile(filename: string, content: string, mime = "text/plain;charset=utf-8") {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export default function VoiceStudioApp({ initialProjects }: Props) {
+  const [projects, setProjects] = useState<GameProject[]>(initialProjects);
+  const [hydrated, setHydrated] = useState(false);
+
+  const [selectedGameSlug, setSelectedGameSlug] = useState<string>(
+    initialProjects[0]?.slug ?? "silver-palace"
+  );
+  const [activeTab, setActiveTab] = useState<ActiveTab>("studio");
+  const [outputTab, setOutputTab] = useState<OutputSubTab>("full");
+
+  const [langFilter, setLangFilter] = useState<"all" | ScriptLang>("all");
+  const [formatFilter, setFormatFilter] = useState<"all" | ScriptFormat>("all");
+  const [selectedScriptId, setSelectedScriptId] = useState<string>(
+    initialProjects[0]?.scripts[0]?.id ?? ""
+  );
+
+  const [keepV3Tags, setKeepV3Tags] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Glossary state
+  const [glossarySearch, setGlossarySearch] = useState("");
+  const [newTermSource, setNewTermSource] = useState("");
+  const [newTermTh, setNewTermTh] = useState("");
+  const [newTermEn, setNewTermEn] = useState("");
+
+  // New Game modal state
+  const [showNewGameForm, setShowNewGameForm] = useState(false);
+  const [newGameName, setNewGameName] = useState("");
+  const [newGameSubtitle, setNewGameSubtitle] = useState("");
+
+  // Hydrate saved browser edits from localStorage (merged safely with repo defaults)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as GameProject[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setProjects(parsed);
+          const firstGame = parsed[0];
+          setSelectedGameSlug(firstGame.slug);
+          setSelectedScriptId(firstGame.scripts[0]?.id ?? "");
+        }
+      }
+    } catch {
+      // Ignore corrupt local storage
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  // Persist changes to localStorage after hydration
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [projects, hydrated]);
+
+  const currentProject = useMemo(
+    () => projects.find((p) => p.slug === selectedGameSlug) ?? projects[0],
+    [projects, selectedGameSlug]
+  );
+
+  const filteredScripts = useMemo(() => {
+    if (!currentProject) return [];
+    return currentProject.scripts.filter((s) => {
+      if (langFilter !== "all" && s.lang !== langFilter) return false;
+      if (formatFilter !== "all" && s.format !== formatFilter) return false;
+      return true;
+    });
+  }, [currentProject, langFilter, formatFilter]);
+
+  const currentScript = useMemo(() => {
+    if (!currentProject) return null;
+    return (
+      currentProject.scripts.find((s) => s.id === selectedScriptId) ??
+      filteredScripts[0] ??
+      currentProject.scripts[0] ??
+      null
+    );
+  }, [currentProject, selectedScriptId, filteredScripts]);
+
+  const ttsResult = useMemo(() => {
+    if (!currentScript || !currentProject) return null;
+    return buildTtsExport(currentScript, currentProject.glossary, keepV3Tags);
+  }, [currentScript, currentProject, keepV3Tags]);
+
+  const cardboardPrompt = useMemo(() => {
+    if (!currentScript) return "";
+    return buildCardboardEditPrompt(currentScript);
+  }, [currentScript]);
+
+  const filteredGlossary = useMemo(() => {
+    if (!currentProject) return [];
+    const q = glossarySearch.trim().toLowerCase();
+    if (!q) return currentProject.glossary;
+    return currentProject.glossary.filter(
+      (t) =>
+        t.source.toLowerCase().includes(q) ||
+        t.th_tts.toLowerCase().includes(q) ||
+        t.en_tts.toLowerCase().includes(q)
+    );
+  }, [currentProject, glossarySearch]);
+
+  async function handleCopy(text: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => {
+        setCopiedKey((prev) => (prev === key ? null : prev));
+      }, 1800);
+    } catch {
+      // Fallback for non-HTTPS clipboard restrictions
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    }
+  }
+
+  function updateCurrentProject(updater: (proj: GameProject) => GameProject) {
+    if (!currentProject) return;
+    setProjects((prev) =>
+      prev.map((p) => (p.slug === currentProject.slug ? updater(p) : p))
+    );
+  }
+
+  function updateCurrentScript(updater: (script: GameScript) => GameScript) {
+    if (!currentScript) return;
+    updateCurrentProject((proj) => ({
+      ...proj,
+      scripts: proj.scripts.map((s) =>
+        s.id === currentScript.id ? updater(s) : s
+      ),
+    }));
+  }
+
+  function handleUpdateBeat(beatId: string, field: keyof ScriptBeat, value: string) {
+    updateCurrentScript((script) => ({
+      ...script,
+      beats: script.beats.map((b) =>
+        b.id === beatId ? { ...b, [field]: value } : b
+      ),
+    }));
+  }
+
+  function handleAddBeat() {
+    if (!currentScript) return;
+    const nextNum = String(currentScript.beats.length + 1).padStart(2, "0");
+    const newBeat: ScriptBeat = {
+      id: `beat_${nextNum}_${Date.now()}`,
+      heading: `[${nextNum}] NEW BEAT`,
+      visual: "",
+      onScreen: "",
+      spoken: "",
+    };
+    updateCurrentScript((script) => ({
+      ...script,
+      beats: [...script.beats, newBeat],
+    }));
+  }
+
+  function handleDeleteBeat(beatId: string) {
+    if (!currentScript || currentScript.beats.length <= 1) return;
+    updateCurrentScript((script) => ({
+      ...script,
+      beats: script.beats.filter((b) => b.id !== beatId),
+    }));
+  }
+
+  function handleCreateScript(format: ScriptFormat, lang: ScriptLang) {
+    if (!currentProject) return;
+    const id = `${format}_custom_${Date.now().toString().slice(-5)}_${lang}`;
+    const isShort = format === "short";
+    const newScript: GameScript = {
+      id,
+      filename: `${id}.md`,
+      title:
+        lang === "th"
+          ? `[${isShort ? "SHORT" : "LONG"}] สคริปต์ใหม่ — ${currentProject.name}`
+          : `[${isShort ? "SHORT" : "LONG"}] New Script — ${currentProject.name}`,
+      gameSlug: currentProject.slug,
+      lang,
+      format,
+      targetDuration: isShort ? "40–50 seconds" : "4–5 minutes",
+      tone: "Fast-paced Gamer Guide",
+      elevenLabsPreset: isShort
+        ? "Multilingual v2 | Speed 1.08 | Stability 0.40"
+        : "Multilingual v2 | Speed 1.04 | Stability 0.50",
+      isCustom: true,
+      beats: [
+        {
+          id: "01_hook",
+          heading: "[01] HOOK (0:00–0:04)",
+          visual:
+            lang === "th"
+              ? "ช็อตเปิดเกมเพลย์ที่ดึงสายตาทันที"
+              : "High-impact opening gameplay clip",
+          onScreen: lang === "th" ? "จุดพลาดที่ต้องรู้!" : "WATCH THIS FIRST!",
+          spoken:
+            lang === "th"
+              ? `[excited] เพิ่งเริ่มเล่น ${currentProject.name} ใช่ไหม... หยุดดูก่อน!`
+              : `[excited] Just started ${currentProject.name}? Stop and learn this first.`,
+        },
+        {
+          id: "02_point1",
+          heading: "[02] MAIN POINT (0:04–0:20)",
+          visual:
+            lang === "th"
+              ? "ฟุตเทจสาธิตจุดสำคัญ"
+              : "Gameplay clip demonstrating the tip",
+          onScreen: lang === "th" ? "1. ทริคสำคัญ" : "1. KEY TIP",
+          spoken:
+            lang === "th"
+              ? "ใส่คำอธิบายภาษาพูดสั้น กระชับ ใช้ ... เว้นจังหวะหายใจให้ ElevenLabs"
+              : "Write crisp spoken lines here... use ellipses for natural pacing.",
+        },
+        {
+          id: "03_cta",
+          heading: "[03] OUTRO / CTA",
+          visual:
+            lang === "th" ? "ช็อตปิดเท่ ๆ" : "Clean finisher shot",
+          onScreen: lang === "th" ? "เซฟไว้ดู!" : "SAVE THIS!",
+          spoken:
+            lang === "th"
+              ? "เซฟคลิปนี้ไว้ แล้วคอมเมนต์บอกกันหน่อยว่าอยากได้ไกด์เรื่องไหนต่อครับ!"
+              : "Save this guide and drop your next topic in the comments!",
+        },
+      ],
+    };
+
+    updateCurrentProject((proj) => ({
+      ...proj,
+      scripts: [newScript, ...proj.scripts],
+    }));
+    setSelectedScriptId(newScript.id);
+    setLangFilter("all");
+    setFormatFilter("all");
+    setActiveTab("studio");
+  }
+
+  function handleDeleteScript(scriptId: string) {
+    if (!currentProject || currentProject.scripts.length <= 1) return;
+    const remaining = currentProject.scripts.filter((s) => s.id !== scriptId);
+    updateCurrentProject((proj) => ({
+      ...proj,
+      scripts: remaining,
+    }));
+    if (selectedScriptId === scriptId) {
+      setSelectedScriptId(remaining[0]?.id ?? "");
+    }
+  }
+
+  function handleAddGlossaryTerm(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTermSource.trim()) return;
+    const entry: GlossaryTerm = {
+      source: newTermSource.trim(),
+      th_tts: newTermTh.trim() || newTermSource.trim(),
+      en_tts: newTermEn.trim() || newTermSource.trim(),
+    };
+    updateCurrentProject((proj) => ({
+      ...proj,
+      glossary: [entry, ...proj.glossary],
+    }));
+    setNewTermSource("");
+    setNewTermTh("");
+    setNewTermEn("");
+  }
+
+  function handleDeleteGlossaryTerm(source: string) {
+    updateCurrentProject((proj) => ({
+      ...proj,
+      glossary: proj.glossary.filter((t) => t.source !== source),
+    }));
+  }
+
+  function handleUpdateGlossaryTerm(
+    index: number,
+    field: keyof GlossaryTerm,
+    value: string
+  ) {
+    updateCurrentProject((proj) => {
+      const next = [...proj.glossary];
+      next[index] = { ...next[index], [field]: value };
+      return { ...proj, glossary: next };
+    });
+  }
+
+  function handleCreateGame(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newGameName.trim()) return;
+    const slug = newGameName
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || `game-${Date.now()}`;
+
+    const starterScriptId = `short_01_${slug}_th`;
+    const newProj: GameProject = {
+      slug,
+      name: newGameName.trim(),
+      subtitle: newGameSubtitle.trim() || "Custom Game Project",
+      profileMarkdown: `# Game Profile: ${newGameName.trim()}\n\n- **Tone:** Fast-paced Gamer Guide`,
+      factsMarkdown: `# ${newGameName.trim()} — Facts & Notes\n\nเพิ่มข้อมูลจริงของเกมที่นี่เพื่อใช้อ้างอิงเวลาเขียนสคริปต์`,
+      glossary: [
+        {
+          source: newGameName.trim(),
+          th_tts: newGameName.trim(),
+          en_tts: newGameName.trim(),
+        },
+      ],
+      scripts: [
+        {
+          id: starterScriptId,
+          filename: `${starterScriptId}.md`,
+          title: `[SHORT] 3 เรื่องต้องรู้ก่อนเล่น ${newGameName.trim()}`,
+          gameSlug: slug,
+          lang: "th",
+          format: "short",
+          targetDuration: "40–50 seconds",
+          tone: "Fast-paced Gamer Guide",
+          elevenLabsPreset: "Multilingual v2 | Speed 1.08 | Stability 0.40",
+          isCustom: true,
+          beats: [
+            {
+              id: "01_hook",
+              heading: "[01] HOOK (0:00–0:04)",
+              visual: "ช็อตเกมเพลย์จังหวะพีก",
+              onScreen: `มือใหม่ ${newGameName.trim().toUpperCase()} ห้ามพลาด!`,
+              spoken: `[excited] เพิ่งเริ่มเล่น ${newGameName.trim()} ใช่ไหม... นี่คือสามเรื่องที่ต้องรู้ตั้งแต่วันแรกครับ`,
+            },
+          ],
+        },
+      ],
+    };
+
+    setProjects((prev) => [...prev, newProj]);
+    setSelectedGameSlug(slug);
+    setSelectedScriptId(starterScriptId);
+    setNewGameName("");
+    setNewGameSubtitle("");
+    setShowNewGameForm(false);
+  }
+
+  function handleResetToRepoDefaults() {
+    localStorage.removeItem(STORAGE_KEY);
+    setProjects(initialProjects);
+    setSelectedGameSlug(initialProjects[0]?.slug ?? "silver-palace");
+    setSelectedScriptId(initialProjects[0]?.scripts[0]?.id ?? "");
+  }
+
+  if (!currentProject) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-8 text-slate-400">
+        No game projects found in <code className="mx-1 text-amber-300">games/</code>.
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#090b10] text-[#f3f5fa]">
+      {/* Top Studio Header */}
+      <header className="sticky top-0 z-30 border-b border-[#1d2231] bg-[#090b10]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e2c275]/30 bg-gradient-to-br from-[#e2c275]/20 to-[#e2c275]/5 text-[#e2c275]">
+              <Mic className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-sm font-semibold tracking-tight text-white sm:text-base">
+                  Game Voice Studio
+                </h1>
+                <span className="rounded-full border border-[#e2c275]/30 bg-[#e2c275]/10 px-2 py-0.5 text-[10px] font-medium text-[#e2c275]">
+                  ElevenLabs Ready
+                </span>
+              </div>
+              <p className="hidden text-xs text-slate-400 sm:block">
+                Multi-Game Script Studio (TH / EN) • Live Pronunciation & Credit Counter
+              </p>
+            </div>
+          </div>
+
+          {/* Game Switcher + Main Tabs */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-lg border border-[#222738] bg-[#11141d] px-2.5 py-1.5">
+              <Gamepad2 className="h-4 w-4 text-[#e2c275]" />
+              <select
+                value={currentProject.slug}
+                onChange={(e) => {
+                  const nextSlug = e.target.value;
+                  setSelectedGameSlug(nextSlug);
+                  const proj = projects.find((p) => p.slug === nextSlug);
+                  setSelectedScriptId(proj?.scripts[0]?.id ?? "");
+                }}
+                className="bg-transparent text-xs font-medium text-white outline-none sm:text-sm"
+              >
+                {projects.map((p) => (
+                  <option key={p.slug} value={p.slug} className="bg-[#11141d] text-white">
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={() => setShowNewGameForm((v) => !v)}
+                title="Add New Game"
+                className="ml-1 rounded-md p-1 text-slate-400 transition hover:bg-white/10 hover:text-[#e2c275]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <nav className="flex items-center rounded-lg border border-[#222738] bg-[#11141d] p-1">
+              <button
+                onClick={() => setActiveTab("studio")}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                  activeTab === "studio"
+                    ? "bg-[#e2c275] text-[#0b0d12]"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Scripts
+              </button>
+              <button
+                onClick={() => setActiveTab("glossary")}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                  activeTab === "glossary"
+                    ? "bg-[#e2c275] text-[#0b0d12]"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <Languages className="h-3.5 w-3.5" />
+                Glossary ({currentProject.glossary.length})
+              </button>
+              <button
+                onClick={() => setActiveTab("facts")}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                  activeTab === "facts"
+                    ? "bg-[#e2c275] text-[#0b0d12]"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                Facts
+              </button>
+            </nav>
+
+            <button
+              onClick={handleResetToRepoDefaults}
+              title="Reset local browser edits back to GitHub repo files"
+              className="flex items-center gap-1 rounded-lg border border-[#222738] bg-[#11141d] px-2.5 py-2 text-xs text-slate-400 transition hover:border-slate-600 hover:text-white"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Reset</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Inline New Game Drawer */}
+        {showNewGameForm && (
+          <form
+            onSubmit={handleCreateGame}
+            className="border-t border-[#1d2231] bg-[#11141d] px-4 py-3 lg:px-6"
+          >
+            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-[#e2c275]">Add Game Project:</span>
+              <input
+                type="text"
+                value={newGameName}
+                onChange={(e) => setNewGameName(e.target.value)}
+                placeholder="Game Name (e.g. Wuthering Waves, GTA 6)"
+                className="flex-1 min-w-[200px] rounded-lg border border-[#283045] bg-[#090b10] px-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+                required
+              />
+              <input
+                type="text"
+                value={newGameSubtitle}
+                onChange={(e) => setNewGameSubtitle(e.target.value)}
+                placeholder="Genre / Tagline (optional)"
+                className="flex-1 min-w-[180px] rounded-lg border border-[#283045] bg-[#090b10] px-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+              />
+              <button
+                type="submit"
+                className="rounded-lg bg-[#e2c275] px-3.5 py-1.5 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f]"
+              >
+                Create Game
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNewGameForm(false)}
+                className="rounded-lg border border-[#283045] px-3 py-1.5 text-xs text-slate-400 hover:text-white"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6">
+        {activeTab === "studio" && (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* LEFT: Script Library */}
+            <aside className="flex flex-col gap-3 lg:col-span-3">
+              <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-3.5">
+                <div className="mb-3 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Script Library
+                    </h2>
+                    <p className="text-[11px] text-slate-500">{currentProject.subtitle}</p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleCreateScript("short", "th")}
+                      className="flex items-center gap-1 rounded-lg bg-[#e2c275]/15 px-2.5 py-1.5 text-[11px] font-medium text-[#e2c275] transition hover:bg-[#e2c275]/25"
+                      title="Create new Short script"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Short
+                    </button>
+                    <button
+                      onClick={() => handleCreateScript("long", "th")}
+                      className="flex items-center gap-1 rounded-lg border border-[#283045] bg-[#171b26] px-2.5 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
+                      title="Create new Long script"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Long
+                    </button>
+                  </div>
+                </div>
+
+                {/* Filters */}
+                <div className="mb-3 flex flex-wrap gap-1.5">
+                  {(["all", "th", "en"] as const).map((l) => (
+                    <button
+                      key={l}
+                      onClick={() => setLangFilter(l)}
+                      className={`rounded-md px-2 py-1 text-[11px] font-medium uppercase transition ${
+                        langFilter === l
+                          ? "bg-white/15 text-white"
+                          : "bg-[#0b0d12] text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      {l === "all" ? "All Lang" : l}
+                    </button>
+                  ))}
+                  <span className="mx-0.5 text-slate-700">|</span>
+                  {(["all", "short", "long"] as const).map((f) => (
+                    <button
+                      key={f}
+                      onClick={() => setFormatFilter(f)}
+                      className={`rounded-md px-2 py-1 text-[11px] font-medium uppercase transition ${
+                        formatFilter === f
+                          ? "bg-white/15 text-white"
+                          : "bg-[#0b0d12] text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      {f === "all" ? "All" : f}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Script List */}
+                <div className="flex max-h-[62vh] flex-col gap-2 overflow-y-auto pr-1">
+                  {filteredScripts.map((script) => {
+                    const isSelected = currentScript?.id === script.id;
+                    const previewExport = buildTtsExport(
+                      script,
+                      currentProject.glossary,
+                      false
+                    );
+                    return (
+                      <div
+                        key={script.id}
+                        onClick={() => setSelectedScriptId(script.id)}
+                        className={`group cursor-pointer rounded-xl border p-3 transition ${
+                          isSelected
+                            ? "border-[#e2c275]/60 bg-[#171b26] shadow-[0_0_0_1px_rgba(226,194,117,0.18)]"
+                            : "border-[#1d2231] bg-[#0c0e14] hover:border-[#2d354d]"
+                        }`}
+                      >
+                        <div className="mb-1.5 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                script.lang === "th"
+                                  ? "bg-sky-500/15 text-sky-300"
+                                  : "bg-violet-500/15 text-violet-300"
+                              }`}
+                            >
+                              {script.lang}
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                script.format === "short"
+                                  ? "bg-amber-500/15 text-amber-300"
+                                  : "bg-emerald-500/15 text-emerald-300"
+                              }`}
+                            >
+                              {script.format === "short" ? "9:16 Short" : "16:9 Long"}
+                            </span>
+                          </div>
+                          {currentProject.scripts.length > 1 && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteScript(script.id);
+                              }}
+                              title="Delete script"
+                              className="opacity-0 transition group-hover:opacity-100 text-slate-500 hover:text-rose-400"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <p className="line-clamp-2 text-xs font-medium leading-snug text-slate-100">
+                          {script.title}
+                        </p>
+                        <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                          <span>{previewExport.stats.chars.toLocaleString()} chars</span>
+                          <span>{previewExport.stats.formattedRange}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {filteredScripts.length === 0 && (
+                    <p className="py-6 text-center text-xs text-slate-500">
+                      ไม่พบสคริปต์ตามตัวกรองนี้
+                    </p>
+                  )}
+                </div>
+              </div>
+            </aside>
+
+            {/* CENTER: Interactive Script Beat Editor */}
+            <section className="flex flex-col gap-4 lg:col-span-5">
+              {currentScript ? (
+                <>
+                  {/* Script Header Metadata Card */}
+                  <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={currentScript.lang}
+                          onChange={(e) =>
+                            updateCurrentScript((s) => ({
+                              ...s,
+                              lang: e.target.value as ScriptLang,
+                            }))
+                          }
+                          className="rounded-lg border border-[#283045] bg-[#090b10] px-2.5 py-1 text-xs font-semibold uppercase text-sky-300 outline-none"
+                        >
+                          <option value="th">TH (ไทย)</option>
+                          <option value="en">EN (English)</option>
+                        </select>
+                        <select
+                          value={currentScript.format}
+                          onChange={(e) =>
+                            updateCurrentScript((s) => ({
+                              ...s,
+                              format: e.target.value as ScriptFormat,
+                            }))
+                          }
+                          className="rounded-lg border border-[#283045] bg-[#090b10] px-2.5 py-1 text-xs font-semibold uppercase text-amber-300 outline-none"
+                        >
+                          <option value="short">9:16 Short</option>
+                          <option value="long">16:9 Long</option>
+                        </select>
+                      </div>
+
+                      <button
+                        onClick={() =>
+                          downloadTextFile(
+                            `${currentScript.id}.md`,
+                            serializeScriptToMarkdown(currentScript),
+                            "text/markdown;charset=utf-8"
+                          )
+                        }
+                        className="flex items-center gap-1.5 rounded-lg border border-[#283045] bg-[#171b26] px-2.5 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:text-white"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Export .md
+                      </button>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={currentScript.title}
+                      onChange={(e) =>
+                        updateCurrentScript((s) => ({ ...s, title: e.target.value }))
+                      }
+                      className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-base font-semibold text-white outline-none transition focus:border-[#283045] focus:bg-[#090b10]"
+                    />
+                    <p className="mt-1 px-1 text-xs text-slate-400">
+                      Preset: <span className="text-slate-300">{currentScript.elevenLabsPreset}</span>
+                    </p>
+                  </div>
+
+                  {/* Beats Editor */}
+                  <div className="flex flex-col gap-3">
+                    {currentScript.beats.map((beat, idx) => {
+                      const convertedBeat = ttsResult?.beats[idx];
+                      return (
+                        <div
+                          key={beat.id}
+                          className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 transition focus-within:border-[#e2c275]/40"
+                        >
+                          <div className="mb-2.5 flex items-center justify-between gap-2">
+                            <input
+                              type="text"
+                              value={beat.heading}
+                              onChange={(e) =>
+                                handleUpdateBeat(beat.id, "heading", e.target.value)
+                              }
+                              className="flex-1 bg-transparent text-xs font-semibold uppercase tracking-wide text-[#e2c275] outline-none"
+                            />
+                            <div className="flex items-center gap-1.5">
+                              {convertedBeat && (
+                                <span className="text-[11px] text-slate-500">
+                                  {convertedBeat.stats.chars} ch • {convertedBeat.stats.formattedRange}
+                                </span>
+                              )}
+                              {convertedBeat && (
+                                <button
+                                  onClick={() =>
+                                    handleCopy(convertedBeat.text, `beat-${beat.id}`)
+                                  }
+                                  className="flex items-center gap-1 rounded-md border border-[#283045] bg-[#171b26] px-2 py-1 text-[11px] text-slate-300 transition hover:border-[#e2c275]/50 hover:text-white"
+                                  title="Copy converted ElevenLabs text for this beat"
+                                >
+                                  {copiedKey === `beat-${beat.id}` ? (
+                                    <>
+                                      <Check className="h-3 w-3 text-emerald-400" />
+                                      Copied
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="h-3 w-3" />
+                                      Copy TTS
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                              {currentScript.beats.length > 1 && (
+                                <button
+                                  onClick={() => handleDeleteBeat(beat.id)}
+                                  className="p-1 text-slate-600 transition hover:text-rose-400"
+                                  title="Delete beat"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <textarea
+                            rows={Math.max(3, Math.ceil(beat.spoken.length / 75))}
+                            value={beat.spoken}
+                            onChange={(e) =>
+                              handleUpdateBeat(beat.id, "spoken", e.target.value)
+                            }
+                            placeholder="เขียนบทพูดสำหรับท่อนนี้... ใช้ ... เพื่อเว้นจังหวะหายใจ"
+                            className="w-full resize-y rounded-xl border border-[#222738] bg-[#090b10] p-3 text-sm leading-relaxed text-slate-100 placeholder-slate-600 outline-none transition focus:border-[#e2c275]/60"
+                          />
+
+                          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <input
+                              type="text"
+                              value={beat.visual}
+                              onChange={(e) =>
+                                handleUpdateBeat(beat.id, "visual", e.target.value)
+                              }
+                              placeholder="Visual cue (ภาพเกมที่ควรใส่)"
+                              className="rounded-lg border border-[#1d2231] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-300 placeholder-slate-600 outline-none focus:border-[#2e3650]"
+                            />
+                            <input
+                              type="text"
+                              value={beat.onScreen}
+                              onChange={(e) =>
+                                handleUpdateBeat(beat.id, "onScreen", e.target.value)
+                              }
+                              placeholder="On-screen text (ข้อความสั้นขึ้นจอ)"
+                              className="rounded-lg border border-[#1d2231] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-300 placeholder-slate-600 outline-none focus:border-[#2e3650]"
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    <button
+                      onClick={handleAddBeat}
+                      className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#2a3147] py-3 text-xs font-medium text-slate-400 transition hover:border-[#e2c275]/50 hover:bg-[#11141d] hover:text-[#e2c275]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Add Beat / Chapter
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-8 text-center text-sm text-slate-400">
+                  เลือกสคริปต์ด้านซ้าย หรือกดสร้างสคริปต์ใหม่ได้เลยครับ
+                </div>
+              )}
+            </section>
+
+            {/* RIGHT: Live ElevenLabs & Cardboard Export Panel */}
+            <aside className="lg:col-span-4">
+              {currentScript && ttsResult && (
+                <div className="sticky top-[74px] flex flex-col gap-3 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4">
+                  {/* Live Stats Strip */}
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5">
+                      <div className="flex items-center gap-1 text-[10px] font-medium uppercase text-slate-400">
+                        <Sparkles className="h-3 w-3 text-[#e2c275]" />
+                        Credits
+                      </div>
+                      <div className="mt-1 font-mono text-base font-bold text-white">
+                        {ttsResult.stats.chars.toLocaleString()}
+                      </div>
+                      <div className="text-[10px] text-slate-500">characters</div>
+                    </div>
+                    <div className="rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5">
+                      <div className="flex items-center gap-1 text-[10px] font-medium uppercase text-slate-400">
+                        <Clock className="h-3 w-3 text-sky-400" />
+                        Duration
+                      </div>
+                      <div className="mt-1 font-mono text-base font-bold text-white">
+                        {ttsResult.stats.formattedRange}
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        {currentScript.lang === "th" ? "TH guide pace" : `${ttsResult.stats.words} words`}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5">
+                      <div className="flex items-center gap-1 text-[10px] font-medium uppercase text-slate-400">
+                        <Volume2 className="h-3 w-3 text-emerald-400" />
+                        Glossary
+                      </div>
+                      <div className="mt-1 font-mono text-base font-bold text-white">
+                        {ttsResult.appliedTerms.length}
+                      </div>
+                      <div className="text-[10px] text-slate-500">terms mapped</div>
+                    </div>
+                  </div>
+
+                  {/* Output Mode Tabs */}
+                  <div className="flex items-center justify-between gap-2 border-b border-[#1d2231] pb-2.5">
+                    <div className="flex items-center gap-1 rounded-lg bg-[#090b10] p-1">
+                      <button
+                        onClick={() => setOutputTab("full")}
+                        className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                          outputTab === "full"
+                            ? "bg-[#1e2436] text-white"
+                            : "text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        ElevenLabs Full
+                      </button>
+                      <button
+                        onClick={() => setOutputTab("beats")}
+                        className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                          outputTab === "beats"
+                            ? "bg-[#1e2436] text-white"
+                            : "text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        By Beat
+                      </button>
+                      <button
+                        onClick={() => setOutputTab("cardboard")}
+                        className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                          outputTab === "cardboard"
+                            ? "bg-[#1e2436] text-white"
+                            : "text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        <Clapperboard className="h-3 w-3" />
+                        Cardboard
+                      </button>
+                    </div>
+
+                    {outputTab !== "cardboard" && (
+                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-400">
+                        <input
+                          type="checkbox"
+                          checked={keepV3Tags}
+                          onChange={(e) => setKeepV3Tags(e.target.checked)}
+                          className="accent-[#e2c275]"
+                        />
+                        Keep v3 [tags]
+                      </label>
+                    )}
+                  </div>
+
+                  {/* Output Body */}
+                  {outputTab === "full" && (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleCopy(ttsResult.fullText, "full-tts")}
+                          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2c275] px-4 py-2.5 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] active:scale-[0.99]"
+                        >
+                          {copiedKey === "full-tts" ? (
+                            <>
+                              <Check className="h-4 w-4" />
+                              Copied! กด Ctrl+V ใน ElevenLabs ได้เลย
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-4 w-4" />
+                              1-Click Copy for ElevenLabs
+                            </>
+                          )}
+                        </button>
+                        <button
+                          onClick={() =>
+                            downloadTextFile(
+                              `${currentScript.id}_elevenlabs.txt`,
+                              ttsResult.fullText
+                            )
+                          }
+                          title="Download .txt"
+                          className="rounded-xl border border-[#283045] bg-[#171b26] p-2.5 text-slate-300 transition hover:border-slate-500 hover:text-white"
+                        >
+                          <Download className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="max-h-[38vh] overflow-y-auto whitespace-pre-wrap rounded-xl border border-[#222738] bg-[#090b10] p-3.5 text-sm leading-relaxed text-slate-100">
+                        {ttsResult.fullText || (
+                          <span className="text-slate-500">
+                            เริ่มพิมพ์บทพูดด้านซ้ายเพื่อดูข้อความพร้อมวางบน ElevenLabs
+                          </span>
+                        )}
+                      </div>
+
+                      {ttsResult.appliedTerms.length > 0 && (
+                        <div>
+                          <p className="mb-1.5 text-[11px] font-medium text-slate-400">
+                            คำทับศัพท์ที่แปลงอัตโนมัติตาม Glossary ({ttsResult.appliedTerms.length}):
+                          </p>
+                          <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                            {ttsResult.appliedTerms.map((item) => (
+                              <span
+                                key={item.source}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#252c40] bg-[#0c0f17] px-2 py-0.5 text-[11px]"
+                              >
+                                <span className="text-slate-400">{item.source}</span>
+                                <span className="text-slate-600">→</span>
+                                <span className="font-medium text-[#e2c275]">
+                                  {item.target}
+                                </span>
+                                {item.count > 1 && (
+                                  <span className="text-[10px] text-slate-500">
+                                    ×{item.count}
+                                  </span>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {outputTab === "beats" && (
+                    <div className="flex max-h-[54vh] flex-col gap-2.5 overflow-y-auto pr-1">
+                      <p className="text-xs text-slate-400">
+                        เหมาะสำหรับคลิปยาวหรืออยากเจนเสียงทีละท่อนใน ElevenLabs Studio เพื่อประหยัดเครดิต:
+                      </p>
+                      {ttsResult.beats.map((b) => (
+                        <div
+                          key={b.id}
+                          className="rounded-xl border border-[#222738] bg-[#090b10] p-3"
+                        >
+                          <div className="mb-1.5 flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-[#e2c275]">
+                              {b.heading}
+                            </span>
+                            <button
+                              onClick={() => handleCopy(b.text, `panel-${b.id}`)}
+                              className="flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-medium text-white transition hover:bg-[#e2c275] hover:text-[#0b0d12]"
+                            >
+                              {copiedKey === `panel-${b.id}` ? (
+                                <>
+                                  <Check className="h-3 w-3" />
+                                  Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  Copy ({b.stats.chars})
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-200">
+                            {b.text}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {outputTab === "cardboard" && (
+                    <>
+                      <button
+                        onClick={() => handleCopy(cardboardPrompt, "cardboard-prompt")}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-[#06111d] transition hover:bg-sky-400"
+                      >
+                        {copiedKey === "cardboard-prompt" ? (
+                          <>
+                            <Check className="h-4 w-4" />
+                            Copied! วางในแชท Cardboard AI ได้เลย
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-4 w-4" />
+                            1-Click Copy Cardboard AI Edit Prompt
+                          </>
+                        )}
+                      </button>
+                      <pre className="max-h-[48vh] overflow-y-auto whitespace-pre-wrap rounded-xl border border-[#222738] bg-[#090b10] p-3.5 font-mono text-xs leading-relaxed text-slate-200">
+                        {cardboardPrompt}
+                      </pre>
+                    </>
+                  )}
+                </div>
+              )}
+            </aside>
+          </div>
+        )}
+
+        {/* GLOSSARY TAB */}
+        {activeTab === "glossary" && (
+          <div className="mx-auto max-w-5xl rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-white">
+                  Pronunciation Glossary — {currentProject.name}
+                </h2>
+                <p className="text-xs text-slate-400">
+                  แก้คำอ่านที่นี่แล้วหน้า ElevenLabs Exporter จะอัปเดตอัตโนมัติทันที (ช่วยกัน AI อ่านชื่อเกม/ตัวละครเพี้ยน)
+                </p>
+              </div>
+              <button
+                onClick={() =>
+                  downloadTextFile(
+                    `${currentProject.slug}_glossary.json`,
+                    JSON.stringify(
+                      { game: currentProject.name, terms: currentProject.glossary },
+                      null,
+                      2
+                    ),
+                    "application/json;charset=utf-8"
+                  )
+                }
+                className="flex items-center gap-1.5 rounded-lg border border-[#283045] bg-[#171b26] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export glossary.json
+              </button>
+            </div>
+
+            {/* Add New Term Form */}
+            <form
+              onSubmit={handleAddGlossaryTerm}
+              className="mb-4 grid grid-cols-1 gap-2 rounded-xl border border-[#222738] bg-[#0a0c12] p-3 sm:grid-cols-4"
+            >
+              <input
+                type="text"
+                value={newTermSource}
+                onChange={(e) => setNewTermSource(e.target.value)}
+                placeholder="Original Term (e.g. Silvernia)"
+                className="rounded-lg border border-[#283045] bg-[#11141d] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+                required
+              />
+              <input
+                type="text"
+                value={newTermTh}
+                onChange={(e) => setNewTermTh(e.target.value)}
+                placeholder="Thai TTS (เช่น ซิลเวอร์เนีย)"
+                className="rounded-lg border border-[#283045] bg-[#11141d] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+              />
+              <input
+                type="text"
+                value={newTermEn}
+                onChange={(e) => setNewTermEn(e.target.value)}
+                placeholder="English TTS (e.g. Silver-nee-ah)"
+                className="rounded-lg border border-[#283045] bg-[#11141d] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+              />
+              <button
+                type="submit"
+                className="flex items-center justify-center gap-1.5 rounded-lg bg-[#e2c275] px-3 py-2 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Term
+              </button>
+            </form>
+
+            {/* Search */}
+            <div className="relative mb-3">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+              <input
+                type="text"
+                value={glossarySearch}
+                onChange={(e) => setGlossarySearch(e.target.value)}
+                placeholder="ค้นหาคำศัพท์..."
+                className="w-full rounded-lg border border-[#222738] bg-[#090b10] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+              />
+            </div>
+
+            {/* Table */}
+            <div className="max-h-[55vh] overflow-y-auto rounded-xl border border-[#222738]">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 bg-[#171b26] text-[11px] uppercase text-slate-400">
+                  <tr>
+                    <th className="px-3 py-2.5">Source Term</th>
+                    <th className="px-3 py-2.5">Thai TTS (TH)</th>
+                    <th className="px-3 py-2.5">English TTS (EN)</th>
+                    <th className="w-10 px-2 py-2.5"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1d2231] bg-[#0b0d12]">
+                  {filteredGlossary.map((term) => {
+                    const realIdx = currentProject.glossary.findIndex(
+                      (g) => g.source === term.source
+                    );
+                    return (
+                      <tr key={term.source} className="hover:bg-[#111521]">
+                        <td className="px-3 py-2 font-mono font-medium text-white">
+                          {term.source}
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="text"
+                            value={term.th_tts}
+                            onChange={(e) =>
+                              handleUpdateGlossaryTerm(realIdx, "th_tts", e.target.value)
+                            }
+                            className="w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-[#e2c275] outline-none focus:border-[#283045] focus:bg-[#090b10]"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="text"
+                            value={term.en_tts}
+                            onChange={(e) =>
+                              handleUpdateGlossaryTerm(realIdx, "en_tts", e.target.value)
+                            }
+                            className="w-full rounded border border-transparent bg-transparent px-1.5 py-1 text-slate-300 outline-none focus:border-[#283045] focus:bg-[#090b10]"
+                          />
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          <button
+                            onClick={() => handleDeleteGlossaryTerm(term.source)}
+                            className="p-1 text-slate-600 hover:text-rose-400"
+                            title="Remove term"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* FACTS TAB */}
+        {activeTab === "facts" && (
+          <div className="mx-auto max-w-4xl rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-white">
+                  Game Facts & Lore Reference — {currentProject.name}
+                </h2>
+                <p className="text-xs text-slate-400">
+                  คลังข้อมูลอ้างอิงจาก <code className="text-[#e2c275]">games/{currentProject.slug}/facts.md</code>
+                </p>
+              </div>
+            </div>
+            <textarea
+              rows={24}
+              value={currentProject.factsMarkdown}
+              onChange={(e) =>
+                updateCurrentProject((p) => ({
+                  ...p,
+                  factsMarkdown: e.target.value,
+                }))
+              }
+              className="w-full rounded-xl border border-[#222738] bg-[#090b10] p-4 font-mono text-xs leading-relaxed text-slate-200 outline-none focus:border-[#e2c275]/60"
+            />
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

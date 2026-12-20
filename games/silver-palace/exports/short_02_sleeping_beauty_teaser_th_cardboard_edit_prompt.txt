@@ -1,0 +1,42 @@
+Edit a fast-paced gaming guide video using the uploaded gameplay footage and the ElevenLabs voiceover file "short_02_sleeping_beauty_teaser_th.mp3".
+
+PROJECT & STYLE SPECS:
+- Video Title: [SHORT] เบาะแสลับหลัง End Credit! นิทานเรื่องต่อไปใน Silver Palace คือเจ้าหญิงนิทรา?
+- Output Format: 9:16 vertical (1080x1920) for YouTube Shorts / TikTok / Reels
+- Voice-First Editing: Use "short_02_sleeping_beauty_teaser_th.mp3" as the master pacing track. Sync all video cuts strictly to each spoken beat below.
+- Pacing: Fast, punchy cuts every 2 to 4 seconds. Zero dead air at the start.
+- Audio Mix: Keep voiceover clear at 0 dB / prominent foreground. Duck original gameplay audio to around -18 dB while speaking, but briefly let crisp gameplay sound effects (e.g., parry clangs, execution hits) punch through on transitions.
+- Captions: Add Thai captions (bold, clean sans-serif, high-contrast white fill with dark outline) positioned in the lower-center safe zone (never covered by platform UI buttons).
+- Framing (9:16): Keep main combat action / UI focus centered. If widescreen 16:9 gameplay shows important side UI, use clean zoom/pan or subtle blurred-background layout so nothing critical is cropped out.
+- On-Screen Hook & Callouts: Place top hook/callout badges in the upper safe zone (below top icons) with bold, high-contrast dark pill backgrounds.
+
+BEAT-BY-BEAT EDITING PLAN (MATCH FOOTAGE TO VOICEOVER):
+
+1. [01] HOOK (0:00–0:04)
+   - Voiceover Cue: "จบเนื้อเรื่อง Silver Palace หนึ่งจุดศูนย์แล้วอย่าเพิ่งกดข้ามครับ... เพราะฉากหลัง End Credit แอบใบ้นิทานเรื่องต่อไปไว้แล้ว!"
+   - Visual Direction: ฉากจบแพตช์ 1.0 ตัดเข้าซีนเรือนกระจกหลัง End Credit แบบเร็ว
+   - On-Screen Text: เบาะแสลับหลัง END CREDIT 1.0!
+
+2. [02] CLUE 1: เรือนกระจกและทุ่งดอกไม้ (0:04–0:14)
+   - Voiceover Cue: "หลังเครดิตจบ... Morgana สัมผัสได้ถึง Mind Palace ลึกลับซ่อนอยู่ในเรือนกระจกบน Morgue Street พร้อมคำโปรยถึงเรื่องราวใหม่ในทะเลดอกไม้แห่งความฝัน... ที่เธอคนนั้นเบ่งบานอยู่ในการหลับใหล"
+   - Visual Direction: ซีน Morgana สัมผัสพลัง Mind Palace ที่เรือนกระจกบนถนน Morgue Street พร้อมเอฟเฟกต์ทุ่งดอกไม้ชวนฝัน
+   - On-Screen Text: 1. MIND PALACE ในเรือนกระจก MORGUE STREET
+
+3. [03] CLUE 2: ตัวตนที่แท้จริงของ Bryony (0:14–0:28)
+   - Voiceover Cue: "ทีนี้ลองหันไปดูฝั่งตรงข้ามสำนักงานนักสืบครับ... มีแม่ค้าดอกไม้ชื่อ Bryony จากร้าน Hypnos Garden ที่ชอบยืนสัปหงกตอนรดน้ำต้นไม้ตลอดเวลา... ชื่อ Hypnos คือเทพเจ้าแห่งการหลับใหลของกรีก ส่วนชื่อ Bryony ก็พ้องเสียงกับ Briar Rose... ชื่อของ Sleeping Beauty ในนิทานกริมม์เป๊ะ ๆ เลย!"
+   - Visual Direction: ตัดไปที่หน้าร้านดอกไม้ Hypnos Garden ฝั่งตรงข้ามสำนักงานนักสืบ ซูมหน้า Bryony ที่กำลังสัปหงก พร้อมกราฟิกเทียบคำ: `Hypnos = เทพแห่งการหลับ` / `Bryony ≈ Briar Rose`
+   - On-Screen Text: 2. HYPNOS + BRYONY = เจ้าหญิงนิทรา?!
+
+4. [04] ROADMAP: สิ่งที่กำลังจะมาถึง (0:28–0:39)
+   - Voiceover Cue: "ถึงเกมจะยังไม่คอนเฟิร์มเต็มปากว่านี่คือบทเจ้าหญิงนิทรา... แต่ก่อนจะไปถึงตรงนั้น เตรียมเก็บเพชรไว้เลยครับ วันที่สี่มกราคมนี้ Red Rose จะมาพร้อมเควสต์เนื้อเรื่อง Where Love Withers ส่วนแพตช์หนึ่งจุดหนึ่งจะพาไปลุยคดีใหม่ Seance Mystery พร้อมตัวละคร Bunsen ด้วย"
+   - Visual Direction: โชว์ภาพ Red Rose + วันที่ 4 มกราคม ตัดสลับทีเซอร์แพตช์ 1.1 กับตัวละคร Bunsen
+   - On-Screen Text: 4 ม.ค. RED ROSE | 1.1 คดี SEANCE MYSTERY
+
+5. [05] CTA (0:39–0:44)
+   - Voiceover Cue: "เพื่อน ๆ คิดว่าบทต่อไปจะดาร์กกว่า Cinderella แค่ไหน... คอมเมนต์เดากันไว้เลยครับ!"
+   - Visual Direction: ช็อตปิดเท่ ๆ ของ Bryony หรือเมือง Silvernia + กราฟิกคำถามขึ้นจอ
+   - On-Screen Text: เดาถูกไหม? เมนต์คุยกัน!
+
+FINAL CHECK:
+- Remove any silent gaps longer than 0.3s at the start or end.
+- Keep energy sharp and clean from first frame to final call-to-action.

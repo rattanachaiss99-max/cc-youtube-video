@@ -1,0 +1,12 @@
+First, let's lock in the combat loop, because once this clicks, every boss fight gets way easier.
+
+Train your eyes on the attack flash color immediately.
+When you see a yellow flash... tap Parry right before the hit lands. Never hold the button. A Perfect Parry cancels incoming damage, triggers an automatic counterattack, chunks the enemy's Stun Gauge, and generates both Ultimate Energy and Silver-drip.
+
+When you see a red flash... you cannot parry it. Hit Dodge every single time.
+
+Now, once you max out an enemy's Stun Gauge, they open up for an Execution window. That is your signal to dump your heavy burst skills. Don't burn your biggest abilities while a boss is still fully active — save them for the Stun window and watch health bars melt.
+
+One more game-changer: Quick-Swap. You don't have to sit through long skill animations. Swap mid-skill, and your outgoing character will finish their attack while the incoming character jumps right into the fight. As soon as your Silver-drip and Reactor Energy fill up, trigger Tactical Assaults to keep the rotation rolling non-stop.
+
+And quick note — if tight parry timings aren't your thing, Silver Palace includes an official Casual Mode that simplifies combat inputs, so feel free to toggle it on.

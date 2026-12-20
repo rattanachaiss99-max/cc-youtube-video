@@ -1,0 +1,42 @@
+Edit a fast-paced gaming guide video using the uploaded gameplay footage and the ElevenLabs voiceover file "short_02_sleeping_beauty_teaser_en.mp3".
+
+PROJECT & STYLE SPECS:
+- Video Title: [SHORT] Silver Palace 1.0 Post-Credits Clue: Is Sleeping Beauty Next?
+- Output Format: 9:16 vertical (1080x1920) for YouTube Shorts / TikTok / Reels
+- Voice-First Editing: Use "short_02_sleeping_beauty_teaser_en.mp3" as the master pacing track. Sync all video cuts strictly to each spoken beat below.
+- Pacing: Fast, punchy cuts every 2 to 4 seconds. Zero dead air at the start.
+- Audio Mix: Keep voiceover clear at 0 dB / prominent foreground. Duck original gameplay audio to around -18 dB while speaking, but briefly let crisp gameplay sound effects (e.g., parry clangs, execution hits) punch through on transitions.
+- Captions: Add English dynamic word-timed captions (bold sans-serif, high-contrast white fill with dark outline) positioned in the lower-center safe zone (never covered by platform UI buttons).
+- Framing (9:16): Keep main combat action / UI focus centered. If widescreen 16:9 gameplay shows important side UI, use clean zoom/pan or subtle blurred-background layout so nothing critical is cropped out.
+- On-Screen Hook & Callouts: Place top hook/callout badges in the upper safe zone (below top icons) with bold, high-contrast dark pill backgrounds.
+
+BEAT-BY-BEAT EDITING PLAN (MATCH FOOTAGE TO VOICEOVER):
+
+1. [01] HOOK (0:00–0:04)
+   - Voiceover Cue: "Don't skip the Silver Palace 1.0 post-credits... because the game already dropped a huge clue for its next dark fairy tale."
+   - Visual Direction: Fast cut from 1.0 finale into the mysterious post-credits greenhouse scene
+   - On-Screen Text: DON'T SKIP 1.0'S POST-CREDITS!
+
+2. [02] CLUE 1: The Morgue Street Greenhouse (0:04–0:14)
+   - Voiceover Cue: "Right after the credits, Morgana senses a hidden Mind Palace inside a greenhouse on Morgue Street... while a narrator teases a dreamlike sea of flowers, where she blossoms in sleep."
+   - Visual Direction: Morgana sensing a Mind Palace in the greenhouse on Morgue Street, overlaid with glowing flowers
+   - On-Screen Text: 1. A MIND PALACE IN A GREENHOUSE
+
+3. [03] CLUE 2: Bryony & Hypnos Garden (0:14–0:28)
+   - Voiceover Cue: "Now look right across from the detective's office. Bryony, the flower seller at Hypnos Garden, keeps nodding off while watering her plants. Hypnos is the Greek god of sleep... and Bryony sounds suspiciously close to Briar Rose — Sleeping Beauty's original Grimm fairy tale name."
+   - Visual Direction: Zoom on Bryony falling asleep while watering flowers at Hypnos Garden across from the detective's office, with text overlay `Hypnos = Sleep | Bryony ≈ Briar Rose`
+   - On-Screen Text: 2. HYPNOS + BRYONY = SLEEPING BEAUTY?!
+
+4. [04] ROADMAP: What's Coming Next (0:28–0:39)
+   - Voiceover Cue: "It's not officially confirmed yet, so keep it on your radar. Before we get there, Red Rose drops January fourth with her story quest, Where Love Withers... and Patch 1.1 brings Bunsen along with a brand new case called the Seance Mystery."
+   - Visual Direction: Quick cuts of Red Rose banner art (Jan 4) and 1.1 teaser featuring Bunsen
+   - On-Screen Text: JAN 4: RED ROSE | 1.1: SEANCE MYSTERY
+
+5. [05] CTA (0:39–0:44)
+   - Voiceover Cue: "Think Silver Palace is about to make Sleeping Beauty even darker than Cinderella? Drop your theory in the comments!"
+   - Visual Direction: Stylized close-up of Bryony / Silvernia skyline
+   - On-Screen Text: SLEEPING BEAUTY NEXT? DROP YOUR THEORY!
+
+FINAL CHECK:
+- Remove any silent gaps longer than 0.3s at the start or end.
+- Keep energy sharp and clean from first frame to final call-to-action.

@@ -1,0 +1,42 @@
+Edit a fast-paced gaming guide video using the uploaded gameplay footage and the ElevenLabs voiceover file "short_01_combat_parry_en.mp3".
+
+PROJECT & STYLE SPECS:
+- Video Title: [SHORT] 3 Combat Tips Every Silver Palace Beginner Needs
+- Output Format: 9:16 vertical (1080x1920) for YouTube Shorts / TikTok / Reels
+- Voice-First Editing: Use "short_01_combat_parry_en.mp3" as the master pacing track. Sync all video cuts strictly to each spoken beat below.
+- Pacing: Fast, punchy cuts every 2 to 4 seconds. Zero dead air at the start.
+- Audio Mix: Keep voiceover clear at 0 dB / prominent foreground. Duck original gameplay audio to around -18 dB while speaking, but briefly let crisp gameplay sound effects (e.g., parry clangs, execution hits) punch through on transitions.
+- Captions: Add English dynamic word-timed captions (bold sans-serif, high-contrast white fill with dark outline) positioned in the lower-center safe zone (never covered by platform UI buttons).
+- Framing (9:16): Keep main combat action / UI focus centered. If widescreen 16:9 gameplay shows important side UI, use clean zoom/pan or subtle blurred-background layout so nothing critical is cropped out.
+- On-Screen Hook & Callouts: Place top hook/callout badges in the upper safe zone (below top icons) with bold, high-contrast dark pill backgrounds.
+
+BEAT-BY-BEAT EDITING PLAN (MATCH FOOTAGE TO VOICEOVER):
+
+1. [01] HOOK (0:00–0:04)
+   - Voiceover Cue: "Just started Silver Palace? Stop... and learn these three combat tips before you waste your Day One runs."
+   - Visual Direction: Clean Perfect Parry clang against a boss strike
+   - On-Screen Text: 3 SILVER PALACE MISTAKES TO AVOID
+
+2. [02] POINT 1: Yellow vs Red Flash (0:04–0:16)
+   - Voiceover Cue: "First... watch the flash color. Yellow flash means tap Parry right before impact — never hold it. A Perfect Parry counters automatically, shreds the Stun Gauge, and feeds you Silverdrip. Red flash? You can't parry that... dodge it every time."
+   - Visual Direction: Side-by-side or back-to-back clip of Yellow Flash parry and Red Flash dodge
+   - On-Screen Text: 1. YELLOW = PARRY | RED = DODGE
+
+3. [03] POINT 2: Identity & Motive Weapons (0:16–0:29)
+   - Voiceover Cue: "Second... check your character's Identity before equipping a weapon. Motives only trigger their signature passive when matched to the right Identity — like Hero, Guardian, or Outlaw. Equip the wrong one, and you're throwing away free damage."
+   - Visual Direction: Zoom on character profile Identity tag and Motive weapon passive box
+   - On-Screen Text: 2. MATCH IDENTITY = ACTIVE PASSIVE
+
+4. [04] POINT 3: Quick-Swap Cancels (0:29–0:40)
+   - Voiceover Cue: "And third... stop waiting for skill animations to finish. Hit Quick-Swap mid-skill. Your outgoing character finishes their attack while the next one jumps in — stacking Stun way faster for huge Execution windows."
+   - Visual Direction: Skill cast -> instant swap -> both characters attacking together -> Execution
+   - On-Screen Text: 3. QUICK-SWAP MID-SKILL
+
+5. [05] CTA (0:40–0:45)
+   - Voiceover Cue: "Save this before you dive deeper into Silvernia... and drop your favorite character in the comments!"
+   - Visual Direction: Stylish Tactical Assault finisher
+   - On-Screen Text: SAVE THIS! WHO'S YOUR MAIN?
+
+FINAL CHECK:
+- Remove any silent gaps longer than 0.3s at the start or end.
+- Keep energy sharp and clean from first frame to final call-to-action.

@@ -1,0 +1,42 @@
+Edit a fast-paced gaming guide video using the uploaded gameplay footage and the ElevenLabs voiceover file "short_01_combat_parry_th.mp3".
+
+PROJECT & STYLE SPECS:
+- Video Title: [SHORT] 3 เรื่องต้องรู้ก่อนพลาดใน Silver Palace
+- Output Format: 9:16 vertical (1080x1920) for YouTube Shorts / TikTok / Reels
+- Voice-First Editing: Use "short_01_combat_parry_th.mp3" as the master pacing track. Sync all video cuts strictly to each spoken beat below.
+- Pacing: Fast, punchy cuts every 2 to 4 seconds. Zero dead air at the start.
+- Audio Mix: Keep voiceover clear at 0 dB / prominent foreground. Duck original gameplay audio to around -18 dB while speaking, but briefly let crisp gameplay sound effects (e.g., parry clangs, execution hits) punch through on transitions.
+- Captions: Add Thai captions (bold, clean sans-serif, high-contrast white fill with dark outline) positioned in the lower-center safe zone (never covered by platform UI buttons).
+- Framing (9:16): Keep main combat action / UI focus centered. If widescreen 16:9 gameplay shows important side UI, use clean zoom/pan or subtle blurred-background layout so nothing critical is cropped out.
+- On-Screen Hook & Callouts: Place top hook/callout badges in the upper safe zone (below top icons) with bold, high-contrast dark pill backgrounds.
+
+BEAT-BY-BEAT EDITING PLAN (MATCH FOOTAGE TO VOICEOVER):
+
+1. [01] HOOK (0:00–0:04)
+   - Voiceover Cue: "เพิ่งเริ่มเล่น Silver Palace ใช่ไหม... หยุดก่อน! นี่คือสามเรื่องที่มือใหม่พลาดกันบ่อยที่สุดครับ"
+   - Visual Direction: ช็อตบอสพุ่งเข้าตีแล้วกด Parry ตัดจังหวะดังเป๊ง
+   - On-Screen Text: มือใหม่ SILVER PALACE อย่าพลาด 3 ข้อนี้!
+
+2. [02] POINT 1: สีสัญญาณ Parry vs Dodge (0:04–0:17)
+   - Voiceover Cue: "ข้อแรก... จำสีแสงศัตรูให้แม่น เห็นแสงสีเหลืองเมื่อไหร่ กดแตะ Parry จังหวะก่อนโดนตีทันที อย่ากดค้างนะ... ถ้าติด Perfect Parry เราจะได้ทั้งสวนกลับ ปั่นเกจ Stun แล้วก็เก็บ Silverdrip แบบจุก ๆ แต่ถ้าเห็นแสงสีแดง... อันนั้น Parry ไม่ได้ กด Dodge หลบสถานเดียวครับ"
+   - Visual Direction: สโลว์โมชันจังหวะแสงสีเหลืองกด Parry แตก + แสงสีแดงกด Dodge หลบ
+   - On-Screen Text: 1. แสงเหลือง = PARRY | แสงแดง = DODGE
+
+3. [03] POINT 2: Identity กับอาวุธ Motive (0:17–0:30)
+   - Voiceover Cue: "ข้อสอง... อย่าดูแค่ออปชันอาวุธ ในเกมนี้อาวุธหรือ Motive จะมีพาสซีฟที่ทำงานเฉพาะตอนใส่ให้ตัวละครที่มี Identity ตรงกันเท่านั้น... อย่าง Hero, Guardian หรือ Outlaw ถ้าใส่ผิดสาย พาสซีฟไม่ติด เสียดาเมจฟรี ๆ เลยครับ"
+   - Visual Direction: เปิดหน้าสวมใส่อาวุธ ชี้ตรงคำว่า Identity (Hero / Guardian / Outlaw ฯลฯ)
+   - On-Screen Text: 2. อาวุธ MOTIVE ต้องตรง IDENTITY!
+
+4. [04] POINT 3: Quick-Swap กลางแอนิเมชัน (0:30–0:41)
+   - Voiceover Cue: "และข้อสาม... อย่ารอให้แอนิเมชันสกิลจบแล้วค่อยสลับตัว ใช้ Quick-Swap สลับกลางท่าได้เลย ตัวเก่าจะออกท่าต่อให้จนจบพร้อมตัวใหม่ที่พุ่งเข้ามา... ช่วยปั่นเกจ Stun เข้าช่วง Execution เร็วขึ้นเยอะมาก"
+   - Visual Direction: กดสกิลตัวแรกแล้วสลับตัวทันทีให้สองตัวตีซ้อนกัน ตามด้วย Execution
+   - On-Screen Text: 3. QUICK-SWAP กลางสกิล ดาเมจพุ่ง!
+
+5. [05] CTA (0:41–0:46)
+   - Voiceover Cue: "เซฟคลิปนี้ไว้ก่อนลงเมือง Silvernia... แล้วคอมเมนต์บอกหน่อยว่าคุณเปิดได้ตัวไหนกันบ้างครับ!"
+   - Visual Direction: ช็อตปิดคอมโบ Tactical Assault
+   - On-Screen Text: เซฟไว้ดู! อยากได้ไกด์ตัวไหนเมนต์เลย
+
+FINAL CHECK:
+- Remove any silent gaps longer than 0.3s at the start or end.
+- Keep energy sharp and clean from first frame to final call-to-action.
