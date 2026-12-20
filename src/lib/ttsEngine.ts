@@ -27,17 +27,22 @@ export function formatDuration(seconds: number): string {
 export function calculateTtsStats(text: string, lang: ScriptLang): TtsStats {
   const clean = text.trim();
   const chars = clean.length;
-  const wordMatches = clean.match(/\S+/g);
+  // Exclude bracketed Eleven v3 tags when estimating spoken duration
+  const spokenOnly = clean
+    .replace(/\[[a-zA-Z0-9_\-\s]+\]\s*/g, "")
+    .trim();
+  const spokenChars = spokenOnly.length;
+  const wordMatches = spokenOnly.match(/\S+/g);
   const words = wordMatches ? wordMatches.length : 0;
 
   let estMinSec = 0;
   let estMaxSec = 0;
 
-  if (chars > 0) {
+  if (spokenChars > 0) {
     if (lang === "th") {
       // Fast-paced Thai gamer guide: ~20-24 chars/sec including spaces & pauses
-      estMinSec = Math.round((chars / 24) * 10) / 10;
-      estMaxSec = Math.round((chars / 20) * 10) / 10;
+      estMinSec = Math.round((spokenChars / 24) * 10) / 10;
+      estMaxSec = Math.round((spokenChars / 20) * 10) / 10;
     } else {
       // Fast-paced EN gamer guide: ~160-180 WPM (2.65-3.0 words/sec)
       estMinSec = Math.round((words / 3.0) * 10) / 10;
@@ -51,7 +56,7 @@ export function calculateTtsStats(text: string, lang: ScriptLang): TtsStats {
     estMinSec,
     estMaxSec,
     formattedRange:
-      chars === 0
+      spokenChars === 0
         ? "0s"
         : `${formatDuration(estMinSec)} – ${formatDuration(estMaxSec)}`,
   };
@@ -110,9 +115,15 @@ export function buildTtsExport(
   keepV3Tags: boolean
 ): TtsConversionResult {
   const totalMatched = new Map<string, { target: string; count: number }>();
+  const detectedTagSet = new Set<string>();
   const convertedBeats: TtsConversionResult["beats"] = [];
 
   for (const beat of script.beats) {
+    const tagMatches = beat.spoken.match(/\[[a-zA-Z0-9_\-\s]+\]/g) ?? [];
+    for (const rawTag of tagMatches) {
+      detectedTagSet.add(rawTag.toLowerCase());
+    }
+
     const { text, matched } = convertTextForElevenLabs(
       beat.spoken,
       glossary,
@@ -154,6 +165,7 @@ export function buildTtsExport(
     beats: convertedBeats,
     stats: calculateTtsStats(fullText, script.lang),
     appliedTerms,
+    detectedV3Tags: Array.from(detectedTagSet),
   };
 }
 

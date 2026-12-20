@@ -106,6 +106,7 @@ export interface TtsConversionResult {
   }>;
   stats: TtsStats;
   appliedTerms: Array<{ source: string; target: string; count: number }>;
+  detectedV3Tags: string[];
 }
 
 export interface StudioBackupBundle {

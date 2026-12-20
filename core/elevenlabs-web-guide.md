@@ -37,7 +37,13 @@
   - ตัวอย่าง TH: `เห็นแสงสีเหลืองเมื่อไหร่... กดแพร์รี่ทันที`
   - ตัวอย่าง EN: `Yellow flash... parry it. Red flash... dodge.`
 - **ขึ้นย่อหน้าใหม่ (0.7–1.0 วิ):** ใช้เมื่อเปลี่ยนหัวข้อหรือขึ้นข้อใหม่ (ข้อ 1 -> ข้อ 2)
-- **ถ้าใช้โมเดล Eleven v3:** สามารถเพิ่มอารมณ์ในบางจุดได้ เช่น `[excited]` ตรง Hook หรือ `[calm]` ตรงอธิบายระบบ (หากใช้ `Multilingual v2` ให้รัน `prepare_tts.ps1` โดยไม่เปิด `-KeepV3Tags` สคริปต์จะตัดแท็กออกให้เองเพื่อไม่ให้ AI อ่านออกเสียงคำในวงเล็บ!)
+- **ถ้าใช้โมเดล Eleven v3 (รายการ Official Audio Tags 40 แท็ก):**
+  - **Emotion (อารมณ์):** `[weak]`, `[angry]`, `[bored]`, `[menacing]`, `[playful]`, `[tired]`, `[excited]`
+  - **Vocalizations (เสียงอาการ):** `[clears throat]`, `[coughing]`, `[chuckling]`, `[sighing]`, `[sniffling]`, `[yawning]`, `[laughing]`, `[sharp exhale]`, `[scoffing]`, `[humming]`, `[panting]`, `[gasping]`
+  - **Delivery (จังหวะการพูด):** `[whispering]`, `[singing]`, `[slowly]`, `[softly]`, `[pause]`, `[voice breaking]`
+  - **Character (เสียงตัวละคร):** `[sleepy drowsy voice]`, `[witch voice]`, `[drunken voice]`
+  - **Sound effects (เอฟเฟกต์เสียง):** `[keyboard typing]`, `[echoing]`, `[knocking on door]`, `[bell ringing]`, `[phone ringing]`, `[dog barking]`, `[crowd cheering]`, `[applause]`, `[rain falling]`, `[drum roll]`, `[heartbeat]`, `[engine starting]`
+  - *ข้อควรระวัง:* ใส่พอดี ๆ 3–5 แท็กต่อคลิปสั้น และต้องใช้กับโมเดล **Eleven v3** เท่านั้น (หากใช้ `Multilingual v2` / `Flash v2.5` ให้ปิดสวิตช์ `Keep v3 [tags]` บนเว็บ หรือรัน `prepare_tts.ps1` โดยไม่เปิด `-KeepV3Tags` ระบบจะตัดแท็กออกให้อัตโนมัติ!)
 
 ---
 

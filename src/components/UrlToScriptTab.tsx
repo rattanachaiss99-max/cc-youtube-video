@@ -80,6 +80,9 @@ export default function UrlToScriptTab({
 
   // Step 3: Script generation per idea
   const [toneStyle, setToneStyle] = useState(TONE_OPTIONS[0]);
+  const [includeV3Tags, setIncludeV3Tags] = useState(
+    channelConfig.voiceProfile.defaultModel === "eleven_v3"
+  );
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
 
@@ -260,6 +263,7 @@ export default function UrlToScriptTab({
           transcriptExcerpt: transcript.slice(0, 12000),
           factsMarkdown: project.factsMarkdown,
           channelConfig,
+          includeV3Tags,
           apiKey: serverKeyConfigured ? undefined : clientApiKey.trim() || undefined,
         }),
       });
@@ -725,7 +729,7 @@ export default function UrlToScriptTab({
           {/* Right: 4 Episode Ideas -> 1-Click Generate Spoken Script */}
           <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
             <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-400 text-xs font-bold text-[#05180f]">
                     3
@@ -734,6 +738,15 @@ export default function UrlToScriptTab({
                     เลือกไอเดียเพื่อสร้างสคริปต์พูด (เข้า Studio พร้อมส่ง ElevenLabs ทันที)
                   </h3>
                 </div>
+                <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#252c40] bg-[#0a0c12] px-2.5 py-1.5 text-[11px] font-medium text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={includeV3Tags}
+                    onChange={(e) => setIncludeV3Tags(e.target.checked)}
+                    className="accent-[#e2c275]"
+                  />
+                  แทรกแท็ก Eleven v3 อัตโนมัติ (40 แท็กทางการ)
+                </label>
               </div>
 
               {generateError && (

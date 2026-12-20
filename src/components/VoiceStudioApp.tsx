@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -18,12 +18,14 @@ import {
   Plus,
   RotateCcw,
   Search,
+  SmilePlus,
   Sparkles,
   Trash2,
   Volume2,
   Wand2,
   X,
 } from "lucide-react";
+import AudioTagPicker from "@/components/AudioTagPicker";
 import ChannelSettingsTab from "@/components/ChannelSettingsTab";
 import PipelineBoardTab, {
   STATUS_META,
@@ -103,7 +105,15 @@ export default function VoiceStudioApp({
     initialProjects[0]?.scripts[0]?.id ?? ""
   );
 
-  const [keepV3Tags, setKeepV3Tags] = useState(false);
+  const [keepV3Tags, setKeepV3Tags] = useState(
+    initialChannelConfig.voiceProfile.defaultModel === "eleven_v3"
+  );
+  const [openTagPickerBeatId, setOpenTagPickerBeatId] = useState<string | null>(
+    null
+  );
+  const beatTextareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>(
+    {}
+  );
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Glossary state
@@ -183,6 +193,12 @@ export default function VoiceStudioApp({
       // Ignore storage quota errors
     }
   }, [projects, channelConfig, hydrated]);
+
+  // Auto-sync Keep v3 [tags] toggle whenever user switches locked model in Channel Lock
+  useEffect(() => {
+    if (!hydrated) return;
+    setKeepV3Tags(channelConfig.voiceProfile.defaultModel === "eleven_v3");
+  }, [channelConfig.voiceProfile.defaultModel, hydrated]);
 
   const currentProject = useMemo(
     () => projects.find((p) => p.slug === selectedGameSlug) ?? projects[0],
@@ -340,6 +356,31 @@ export default function VoiceStudioApp({
         b.id === beatId ? { ...b, [field]: value } : b
       ),
     }));
+  }
+
+  function handleInsertTagIntoBeat(beatId: string, currentText: string, tag: string) {
+    const el = beatTextareaRefs.current[beatId];
+    const insertStr = `${tag} `;
+    if (el) {
+      const start = el.selectionStart ?? currentText.length;
+      const end = el.selectionEnd ?? start;
+      const before = currentText.slice(0, start);
+      const after = currentText.slice(end);
+      const needsLeadingSpace = before.length > 0 && !/[\s\n]$/.test(before);
+      const nextText = `${before}${needsLeadingSpace ? " " : ""}${insertStr}${after}`;
+      handleUpdateBeat(beatId, "spoken", nextText);
+      const nextCursor =
+        before.length + (needsLeadingSpace ? 1 : 0) + insertStr.length;
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(nextCursor, nextCursor);
+      });
+    } else {
+      const nextText = currentText
+        ? `${currentText.trimEnd()} ${insertStr}`
+        : insertStr;
+      handleUpdateBeat(beatId, "spoken", nextText);
+    }
   }
 
   function handleAddBeat() {
@@ -779,6 +820,10 @@ export default function VoiceStudioApp({
                 ...proj,
                 scripts: [newScript, ...proj.scripts],
               }));
+              const hasV3 = newScript.beats.some((b) =>
+                /\[[a-zA-Z0-9_\-\s]+\]/.test(b.spoken)
+              );
+              if (hasV3) setKeepV3Tags(true);
               setSelectedScriptId(newScript.id);
               setLangFilter("all");
               setFormatFilter("all");
@@ -1066,6 +1111,23 @@ export default function VoiceStudioApp({
                                   {convertedBeat.stats.formattedRange}
                                 </span>
                               )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOpenTagPickerBeatId((prev) =>
+                                    prev === beat.id ? null : beat.id
+                                  )
+                                }
+                                className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] transition ${
+                                  openTagPickerBeatId === beat.id
+                                    ? "border-[#e2c275] bg-[#e2c275]/20 text-[#e2c275]"
+                                    : "border-[#283045] bg-[#171b26] text-slate-300 hover:border-[#e2c275]/50 hover:text-white"
+                                }`}
+                                title="Insert Eleven v3 Emotion / SFX Tag"
+                              >
+                                <SmilePlus className="h-3 w-3" />
+                                v3 Tags
+                              </button>
                               {convertedBeat && (
                                 <button
                                   onClick={() =>
@@ -1102,6 +1164,9 @@ export default function VoiceStudioApp({
                           </div>
 
                           <textarea
+                            ref={(el) => {
+                              beatTextareaRefs.current[beat.id] = el;
+                            }}
                             rows={Math.max(
                               3,
                               Math.ceil(beat.spoken.length / 75)
@@ -1110,9 +1175,18 @@ export default function VoiceStudioApp({
                             onChange={(e) =>
                               handleUpdateBeat(beat.id, "spoken", e.target.value)
                             }
-                            placeholder="เขียนบทพูดสำหรับท่อนนี้... ใช้ ... เพื่อเว้นจังหวะหายใจ"
+                            placeholder="เขียนบทพูดสำหรับท่อนนี้... ใช้ ... เพื่อเว้นจังหวะ หรือกด v3 Tags เพื่อแทรกอารมณ์/SFX"
                             className="w-full resize-y rounded-xl border border-[#222738] bg-[#090b10] p-3 text-sm leading-relaxed text-slate-100 placeholder-slate-600 outline-none transition focus:border-[#e2c275]/60"
                           />
+
+                          {openTagPickerBeatId === beat.id && (
+                            <AudioTagPicker
+                              onInsertTag={(tag) =>
+                                handleInsertTagIntoBeat(beat.id, beat.spoken, tag)
+                              }
+                              onClose={() => setOpenTagPickerBeatId(null)}
+                            />
+                          )}
 
                           <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                             <input
@@ -1326,6 +1400,41 @@ export default function VoiceStudioApp({
                           </span>
                         )}
                       </div>
+
+                      {ttsResult.detectedV3Tags.length > 0 && (
+                        <div className="min-w-0 rounded-xl border border-[#22283c] bg-[#0b0e16] px-3 py-2 text-[11px]">
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
+                            <span className="font-medium text-slate-300">
+                              Eleven v3 Tags ในสคริปต์ ({ttsResult.detectedV3Tags.length})
+                            </span>
+                            <span
+                              className={
+                                keepV3Tags
+                                  ? "font-semibold text-[#e2c275]"
+                                  : "text-slate-500"
+                              }
+                            >
+                              {keepV3Tags
+                                ? "เปิดใช้ (สำหรับ Eleven v3)"
+                                : "ตัดออกอัตโนมัติ (ปลอดภัยสำหรับ v2/Flash)"}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {ttsResult.detectedV3Tags.map((t) => (
+                              <span
+                                key={t}
+                                className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                                  keepV3Tags
+                                    ? "bg-[#e2c275]/15 text-[#e2c275]"
+                                    : "bg-white/5 text-slate-500 line-through"
+                                }`}
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {ttsResult.appliedTerms.length > 0 && (
                         <div className="min-w-0">

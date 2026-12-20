@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { buildGeminiV3TagPromptBlock } from "@/lib/elevenLabsTags";
 import { callGeminiJson, resolveGeminiApiKey } from "@/lib/geminiServer";
 import type {
   BlueprintId,
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest) {
       transcriptExcerpt?: string;
       factsMarkdown?: string;
       channelConfig?: ChannelConfig;
+      includeV3Tags?: boolean;
       apiKey?: string;
     };
 
@@ -82,13 +84,21 @@ export async function POST(req: NextRequest) {
 - NO slow greetings. Hit the hook in the first 2-3 seconds.
 - Use ellipses (...) and em-dashes (—) for natural ElevenLabs rhythm and dramatic emphasis.`;
 
+    const includeV3Tags =
+      body.includeV3Tags ??
+      body.channelConfig?.voiceProfile.defaultModel === "eleven_v3";
+
+    const v3TagSection = includeV3Tags
+      ? `\n\n${buildGeminiV3TagPromptBlock(format)}`
+      : `\n\n- Do NOT include bracketed audio tags like [excited] or [pause] in the spoken text (target model is standard multilingual TTS).`;
+
     const systemInstruction = `You are an elite gaming YouTube / TikTok / Shorts voiceover scriptwriter optimizing scripts specifically for ElevenLabs Text-to-Speech.
 Your job is to transform a compiled story/reference angle into a 100% ORIGINAL spoken script (NEVER translate or copy sentences verbatim from the reference).
 
 STYLE & PACING RULES:
 ${languageRules}
 - ${lengthGuidance}
-- Tone requested: ${body.toneStyle || "Fast-paced Gamer Guide (กระชับ ฉับไว เข้าประเด็นเร็ว)"}
+- Tone requested: ${body.toneStyle || "Fast-paced Gamer Guide (กระชับ ฉับไว เข้าประเด็นเร็ว)"}${v3TagSection}
 - Output STRICT valid JSON only. No markdown fences or extra text.`;
 
     const userPrompt = `Game: ${gameName}
