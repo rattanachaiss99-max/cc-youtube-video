@@ -21,6 +21,7 @@ import {
   Sparkles,
   Trash2,
   Volume2,
+  Wand2,
   X,
 } from "lucide-react";
 import ChannelSettingsTab from "@/components/ChannelSettingsTab";
@@ -28,6 +29,7 @@ import PipelineBoardTab, {
   STATUS_META,
   STATUS_ORDER,
 } from "@/components/PipelineBoardTab";
+import UrlToScriptTab from "@/components/UrlToScriptTab";
 import {
   SCRIPT_BLUEPRINTS,
   createScriptFromBlueprint,
@@ -53,7 +55,7 @@ import type {
 const PROJECTS_STORAGE_KEY = "game_voice_studio_state_v2";
 const CONFIG_STORAGE_KEY = "game_voice_studio_channel_config_v1";
 
-type ActiveTab = "studio" | "pipeline" | "glossary" | "facts" | "settings";
+type ActiveTab = "url" | "studio" | "pipeline" | "glossary" | "facts" | "settings";
 type OutputSubTab = "full" | "beats" | "cardboard";
 
 interface Props {
@@ -89,7 +91,7 @@ export default function VoiceStudioApp({
   const [selectedGameSlug, setSelectedGameSlug] = useState<string>(
     initialProjects[0]?.slug ?? "silver-palace"
   );
-  const [activeTab, setActiveTab] = useState<ActiveTab>("studio");
+  const [activeTab, setActiveTab] = useState<ActiveTab>("url");
   const [outputTab, setOutputTab] = useState<OutputSubTab>("full");
 
   const [langFilter, setLangFilter] = useState<"all" | ScriptLang>("all");
@@ -587,6 +589,17 @@ export default function VoiceStudioApp({
 
             <nav className="flex flex-wrap items-center rounded-lg border border-[#222738] bg-[#11141d] p-1">
               <button
+                onClick={() => setActiveTab("url")}
+                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                  activeTab === "url"
+                    ? "bg-[#e2c275] text-[#0b0d12]"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                URL → Script
+              </button>
+              <button
                 onClick={() => setActiveTab("studio")}
                 className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                   activeTab === "studio"
@@ -698,6 +711,40 @@ export default function VoiceStudioApp({
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6">
+        {activeTab === "url" && (
+          <UrlToScriptTab
+            project={currentProject}
+            channelConfig={channelConfig}
+            onAddGlossaryTerms={(newTerms) => {
+              updateCurrentProject((proj) => {
+                const existingSet = new Set(
+                  proj.glossary.map((g) => g.source.toLowerCase())
+                );
+                const toAdd = newTerms.filter(
+                  (t) =>
+                    t.source?.trim() &&
+                    !existingSet.has(t.source.trim().toLowerCase())
+                );
+                return {
+                  ...proj,
+                  glossary: [...toAdd, ...proj.glossary],
+                };
+              });
+            }}
+            onScriptGenerated={(newScript) => {
+              updateCurrentProject((proj) => ({
+                ...proj,
+                scripts: [newScript, ...proj.scripts],
+              }));
+              setSelectedScriptId(newScript.id);
+              setLangFilter("all");
+              setFormatFilter("all");
+              setStatusFilter("all");
+              setActiveTab("studio");
+            }}
+          />
+        )}
+
         {activeTab === "studio" && (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             {/* LEFT: Script Library */}

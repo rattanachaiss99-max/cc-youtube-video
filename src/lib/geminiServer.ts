@@ -1,0 +1,90 @@
+export interface GeminiJsonOptions {
+  apiKey?: string;
+  model?: string;
+  systemInstruction: string;
+  userPrompt: string;
+  temperature?: number;
+}
+
+export function resolveGeminiApiKey(clientKey?: string): string | null {
+  const fromEnv = process.env.GEMINI_API_KEY?.trim();
+  if (fromEnv) return fromEnv;
+  const fromClient = clientKey?.trim();
+  if (fromClient) return fromClient;
+  return null;
+}
+
+export async function callGeminiJson<T>({
+  apiKey,
+  model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
+  systemInstruction,
+  userPrompt,
+  temperature = 0.65,
+}: GeminiJsonOptions): Promise<T> {
+  const resolvedKey = resolveGeminiApiKey(apiKey);
+  if (!resolvedKey) {
+    throw new Error(
+      "ยังไม่ได้ตั้งค่า GEMINI_API_KEY (กรุณาเพิ่ม GEMINI_API_KEY ใน Vercel Environment Variables หรือใส่ชั่วคราวในช่อง API Key ด้านบน)"
+    );
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent?key=${encodeURIComponent(resolvedKey)}`;
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      system_instruction: {
+        parts: [{ text: systemInstruction }],
+      },
+      contents: [
+        {
+          role: "user",
+          parts: [{ text: userPrompt }],
+        },
+      ],
+      generationConfig: {
+        temperature,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    let errDetail = `HTTP ${res.status}`;
+    try {
+      const errJson = (await res.json()) as { error?: { message?: string } };
+      if (errJson?.error?.message) errDetail = errJson.error.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(`Gemini API error: ${errDetail}`);
+  }
+
+  const data = (await res.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+  };
+
+  const rawText =
+    data.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text ?? "")
+      .join("")
+      .trim() ?? "";
+
+  if (!rawText) {
+    throw new Error("Gemini returned an empty response.");
+  }
+
+  // Strip accidental markdown fences if any
+  const cleaned = rawText
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  return JSON.parse(cleaned) as T;
+}
