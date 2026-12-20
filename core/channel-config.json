@@ -1,0 +1,33 @@
+{
+  "channelName": "Game Voice Studio",
+  "channelHandle": "@gamevoicestudio",
+  "defaultCreditOfficial": "🎬 @OfficialGame",
+  "defaultCreditCreator": "🎥 @creator",
+  "voiceProfile": {
+    "thVoiceName": "Thai Gamer Guide (Set your ElevenLabs voice)",
+    "thVoiceId": "",
+    "enVoiceName": "EN Crisp Gamer Guide (Set your ElevenLabs voice)",
+    "enVoiceId": "",
+    "defaultModel": "eleven_multilingual_v2",
+    "shortSpeed": 1.08,
+    "shortStability": 0.4,
+    "shortSimilarity": 0.8,
+    "longSpeed": 1.04,
+    "longStability": 0.5,
+    "longSimilarity": 0.8
+  },
+  "pacingGuardrails": {
+    "shortMaxCharsTh": 1000,
+    "shortMaxWordsEn": 165,
+    "longTargetCharsTh": 4500,
+    "longTargetWordsEn": 750,
+    "hookMaxSeconds": 4
+  },
+  "cardboardSpecs": {
+    "audioDuckDb": -18,
+    "shortCutInterval": "2 to 4 seconds",
+    "longCutInterval": "6 to 12 seconds",
+    "captionStyleTh": "Bold clean Thai sans-serif, high-contrast white fill with dark outline, lower-center safe zone",
+    "captionStyleEn": "Dynamic word-timed English bold sans-serif, high-contrast white fill with dark outline, lower-center safe zone"
+  }
+}

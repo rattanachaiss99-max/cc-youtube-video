@@ -1,6 +1,8 @@
 import type {
+  ChannelConfig,
   GameScript,
   GlossaryTerm,
+  ProductionStatus,
   ScriptBeat,
   ScriptFormat,
   ScriptLang,
@@ -196,6 +198,24 @@ export function parseMarkdownScript(
     ? "Multilingual v2 | Speed 1.08 | Stability 0.40"
     : "Multilingual v2 | Speed 1.04 | Stability 0.50";
 
+  const statusMatch = raw.match(/\*\*Status:\*\*\s*`?([a-z_]+)`?/i);
+  const validStatuses: ProductionStatus[] = [
+    "idea",
+    "scripting",
+    "voice_ready",
+    "editing",
+    "published",
+  ];
+  const parsedStatus = statusMatch
+    ? (statusMatch[1].toLowerCase() as ProductionStatus)
+    : "scripting";
+  const status: ProductionStatus = validStatuses.includes(parsedStatus)
+    ? parsedStatus
+    : "scripting";
+
+  const refMatch = raw.match(/\*\*Reference(?:\s+URL)?:\*\*\s*`?(https?:\/\/[^\s`]+)`?/i);
+  const referenceUrl = refMatch ? refMatch[1].trim() : undefined;
+
   const beats: ScriptBeat[] = [];
   const sectionRegex =
     /###\s+([^\n]+)\n([\s\S]*?)<!--\s*TTS:START(?:\s+id="([^"]+)")?\s*-->([\s\S]*?)<!--\s*TTS:END\s*-->/g;
@@ -230,6 +250,8 @@ export function parseMarkdownScript(
     gameSlug,
     lang,
     format,
+    status,
+    referenceUrl,
     targetDuration,
     tone,
     elevenLabsPreset,
@@ -249,9 +271,11 @@ export function serializeScriptToMarkdown(script: GameScript): string {
     `- **Game:** \`${script.gameSlug}\``,
     `- **Language:** \`${script.lang.toUpperCase()}\``,
     `- **Format:** ${aspect}`,
+    `- **Status:** \`${script.status}\``,
     `- **Target Duration:** \`${script.targetDuration}\``,
     `- **Tone:** ${script.tone}`,
     `- **ElevenLabs Preset:** ${script.elevenLabsPreset}`,
+    ...(script.referenceUrl ? [`- **Reference URL:** ${script.referenceUrl}`] : []),
     "",
     "---",
     "",
@@ -275,6 +299,7 @@ export function serializeScriptToMarkdown(script: GameScript): string {
 
 export function buildCardboardEditPrompt(
   script: GameScript,
+  channelConfig?: ChannelConfig,
   audioFileName?: string
 ): string {
   const audio = audioFileName?.trim() || `${script.id}.mp3`;
@@ -282,13 +307,19 @@ export function buildCardboardEditPrompt(
   const aspectSpec = isShort
     ? "9:16 vertical (1080x1920) for YouTube Shorts / TikTok / Reels"
     : "16:9 horizontal (1920x1080) for YouTube";
+  const duckDb = channelConfig?.cardboardSpecs.audioDuckDb ?? -18;
+  const cutInterval = isShort
+    ? channelConfig?.cardboardSpecs.shortCutInterval ?? "2 to 4 seconds"
+    : channelConfig?.cardboardSpecs.longCutInterval ?? "6 to 12 seconds";
   const pacingSpec = isShort
-    ? "Fast, punchy cuts every 2 to 4 seconds. Zero dead air at the start."
-    : "Crisp guide pacing with visual pattern interrupts every 6 to 12 seconds.";
+    ? `Fast, punchy cuts every ${cutInterval}. Zero dead air at the start.`
+    : `Crisp guide pacing with visual pattern interrupts every ${cutInterval}.`;
   const captionLang =
     script.lang === "th"
-      ? "Thai captions (bold, clean sans-serif, high-contrast white fill with dark outline)"
-      : "English dynamic word-timed captions (bold sans-serif, high-contrast white fill with dark outline)";
+      ? channelConfig?.cardboardSpecs.captionStyleTh ??
+        "Thai captions (bold, clean sans-serif, high-contrast white fill with dark outline)"
+      : channelConfig?.cardboardSpecs.captionStyleEn ??
+        "English dynamic word-timed captions (bold sans-serif, high-contrast white fill with dark outline)";
 
   const lines: string[] = [
     `Edit a fast-paced gaming guide video using the uploaded gameplay footage and the ElevenLabs voiceover file "${audio}".`,
@@ -298,8 +329,8 @@ export function buildCardboardEditPrompt(
     `- Output Format: ${aspectSpec}`,
     `- Voice-First Editing: Use "${audio}" as the master pacing track. Sync all video cuts strictly to each spoken beat below.`,
     `- Pacing: ${pacingSpec}`,
-    `- Audio Mix: Keep voiceover clear at 0 dB / foreground. Duck original gameplay audio to around -18 dB while speaking, letting crisp SFX (parry clangs, hits) punch through on transitions.`,
-    `- Captions: Add ${captionLang} positioned in the lower-center safe zone.`,
+    `- Audio Mix: Keep voiceover clear at 0 dB / foreground. Duck original gameplay audio to around ${duckDb} dB while speaking, letting crisp SFX (parry clangs, hits) punch through on transitions.`,
+    `- Captions: ${captionLang}.`,
     "",
     "BEAT-BY-BEAT EDITING PLAN:",
     "",

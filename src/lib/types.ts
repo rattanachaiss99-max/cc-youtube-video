@@ -1,5 +1,51 @@
 export type ScriptLang = "th" | "en";
 export type ScriptFormat = "short" | "long";
+export type ProductionStatus =
+  | "idea"
+  | "scripting"
+  | "voice_ready"
+  | "editing"
+  | "published";
+
+export type BlueprintId =
+  | "3-mistakes-short"
+  | "lore-teaser-short"
+  | "character-spotlight-short"
+  | "day1-guide-long";
+
+export interface ChannelConfig {
+  channelName: string;
+  channelHandle: string;
+  defaultCreditOfficial: string;
+  defaultCreditCreator: string;
+  voiceProfile: {
+    thVoiceName: string;
+    thVoiceId: string;
+    enVoiceName: string;
+    enVoiceId: string;
+    defaultModel: "eleven_multilingual_v2" | "eleven_v3" | "eleven_flash_v2_5";
+    shortSpeed: number;
+    shortStability: number;
+    shortSimilarity: number;
+    longSpeed: number;
+    longStability: number;
+    longSimilarity: number;
+  };
+  pacingGuardrails: {
+    shortMaxCharsTh: number;
+    shortMaxWordsEn: number;
+    longTargetCharsTh: number;
+    longTargetWordsEn: number;
+    hookMaxSeconds: number;
+  };
+  cardboardSpecs: {
+    audioDuckDb: number;
+    shortCutInterval: string;
+    longCutInterval: string;
+    captionStyleTh: string;
+    captionStyleEn: string;
+  };
+}
 
 export interface GlossaryTerm {
   source: string;
@@ -22,6 +68,9 @@ export interface GameScript {
   gameSlug: string;
   lang: ScriptLang;
   format: ScriptFormat;
+  status: ProductionStatus;
+  blueprintId?: BlueprintId;
+  referenceUrl?: string;
   targetDuration: string;
   tone: string;
   elevenLabsPreset: string;
@@ -57,4 +106,11 @@ export interface TtsConversionResult {
   }>;
   stats: TtsStats;
   appliedTerms: Array<{ source: string; target: string; count: number }>;
+}
+
+export interface StudioBackupBundle {
+  version: 1;
+  exportedAt: string;
+  channelConfig: ChannelConfig;
+  projects: GameProject[];
 }

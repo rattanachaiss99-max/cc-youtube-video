@@ -1,9 +1,15 @@
 import VoiceStudioApp from "@/components/VoiceStudioApp";
-import { loadStudioProjects } from "@/lib/loadStudioData";
+import { loadChannelConfig, loadStudioProjects } from "@/lib/loadStudioData";
 
 export const dynamic = "force-static";
 
 export default function HomePage() {
   const initialProjects = loadStudioProjects();
-  return <VoiceStudioApp initialProjects={initialProjects} />;
+  const initialChannelConfig = loadChannelConfig();
+  return (
+    <VoiceStudioApp
+      initialProjects={initialProjects}
+      initialChannelConfig={initialChannelConfig}
+    />
+  );
 }

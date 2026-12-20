@@ -1,7 +1,71 @@
 import fs from "fs";
 import path from "path";
 import { parseMarkdownScript } from "./ttsEngine";
-import type { GameProject, GameScript, GlossaryTerm } from "./types";
+import type { ChannelConfig, GameProject, GameScript, GlossaryTerm } from "./types";
+
+const DEFAULT_CHANNEL_CONFIG: ChannelConfig = {
+  channelName: "Game Voice Studio",
+  channelHandle: "@gamevoicestudio",
+  defaultCreditOfficial: "🎬 @OfficialGame",
+  defaultCreditCreator: "🎥 @creator",
+  voiceProfile: {
+    thVoiceName: "Thai Gamer Guide",
+    thVoiceId: "",
+    enVoiceName: "EN Crisp Gamer Guide",
+    enVoiceId: "",
+    defaultModel: "eleven_multilingual_v2",
+    shortSpeed: 1.08,
+    shortStability: 0.4,
+    shortSimilarity: 0.8,
+    longSpeed: 1.04,
+    longStability: 0.5,
+    longSimilarity: 0.8,
+  },
+  pacingGuardrails: {
+    shortMaxCharsTh: 1000,
+    shortMaxWordsEn: 165,
+    longTargetCharsTh: 4500,
+    longTargetWordsEn: 750,
+    hookMaxSeconds: 4,
+  },
+  cardboardSpecs: {
+    audioDuckDb: -18,
+    shortCutInterval: "2 to 4 seconds",
+    longCutInterval: "6 to 12 seconds",
+    captionStyleTh:
+      "Bold clean Thai sans-serif, high-contrast white fill with dark outline, lower-center safe zone",
+    captionStyleEn:
+      "Dynamic word-timed English bold sans-serif, high-contrast white fill with dark outline, lower-center safe zone",
+  },
+};
+
+export function loadChannelConfig(): ChannelConfig {
+  const cfgPath = path.join(process.cwd(), "core", "channel-config.json");
+  if (!fs.existsSync(cfgPath)) {
+    return DEFAULT_CHANNEL_CONFIG;
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+    return {
+      ...DEFAULT_CHANNEL_CONFIG,
+      ...parsed,
+      voiceProfile: {
+        ...DEFAULT_CHANNEL_CONFIG.voiceProfile,
+        ...(parsed.voiceProfile ?? {}),
+      },
+      pacingGuardrails: {
+        ...DEFAULT_CHANNEL_CONFIG.pacingGuardrails,
+        ...(parsed.pacingGuardrails ?? {}),
+      },
+      cardboardSpecs: {
+        ...DEFAULT_CHANNEL_CONFIG.cardboardSpecs,
+        ...(parsed.cardboardSpecs ?? {}),
+      },
+    };
+  } catch {
+    return DEFAULT_CHANNEL_CONFIG;
+  }
+}
 
 function titleCaseSlug(slug: string): string {
   return slug
