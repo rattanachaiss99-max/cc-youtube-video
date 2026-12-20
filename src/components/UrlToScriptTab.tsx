@@ -320,31 +320,31 @@ export default function UrlToScriptTab({
   return (
     <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-5">
       {/* Top Step Progress & Gemini Key Status */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] p-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <Wand2 className="h-4 w-4 shrink-0 text-[#e2c275]" />
-            <h2 className="break-words text-sm font-semibold text-white sm:text-base">
-              URL → เรียบเรียงเนื้อเรื่อง → สคริปต์พูด ({project.name})
+            <h2 className="truncate text-sm font-semibold text-white sm:text-base">
+              URL → Script ({project.name})
             </h2>
           </div>
-          <p className="mt-0.5 break-words text-xs text-slate-400">
-            วางลิงก์ YouTube (หรือวาง Transcript) → ให้ Gemini เรียบเรียงเนื้อเรื่อง + แตก 4 ไอเดียตอน → กดสร้างสคริปต์พูดเข้า Studio ทันที
+          <p className="mt-0.5 hidden text-xs text-slate-400 sm:block">
+            วางลิงก์ YouTube → เรียบเรียงเนื้อเรื่อง + แตก 4 ไอเดีย → สร้างสคริปต์พูดเข้า Studio ทันที
           </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
           {serverKeyConfigured ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-              <Check className="h-3.5 w-3.5" />
-              Gemini Env พร้อมใช้ ({geminiModel})
+            <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+              <Check className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Gemini Env พร้อมใช้ ({geminiModel})</span>
             </span>
           ) : (
             <button
               onClick={() => setShowKeyInput((v) => !v)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300 transition hover:bg-amber-500/20"
             >
-              <KeyRound className="h-3.5 w-3.5" />
+              <KeyRound className="h-3.5 w-3.5 shrink-0" />
               {clientApiKey ? "ใช้ Gemini Key ในเบราว์เซอร์ ✓" : "ตั้งค่า Gemini API Key"}
             </button>
           )}
@@ -417,8 +417,8 @@ export default function UrlToScriptTab({
         </form>
 
         {videoTitle && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#22293d] bg-[#0b0e15] px-3.5 py-2 text-xs">
-            <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+          <div className="mb-3 flex flex-col gap-1.5 rounded-xl border border-[#22293d] bg-[#0b0e15] px-3.5 py-2 text-xs sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 break-words [overflow-wrap:anywhere]">
               <span className="font-semibold text-white">{videoTitle}</span>
               {videoAuthor && (
                 <span className="ml-2 text-slate-400">by {videoAuthor}</span>

@@ -99,8 +99,8 @@ export default function ChannelSettingsTab({
   return (
     <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5">
       {/* Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] p-4 sm:p-5">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex min-w-0 items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e2c275]/15 text-[#e2c275]">
             <Lock className="h-5 w-5" />
           </div>
