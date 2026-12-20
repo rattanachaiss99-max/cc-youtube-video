@@ -15,6 +15,7 @@ import {
   Loader2,
   Lock,
   Plus,
+  RotateCcw,
   Sparkles,
   Volume2,
   Wand2,
@@ -37,6 +38,18 @@ import type {
 } from "@/lib/types";
 
 const GEMINI_KEY_STORAGE = "game_voice_studio_gemini_key_v1";
+const URL_DRAFT_STORAGE_PREFIX = "game_voice_studio_url_draft_v1_";
+
+interface SavedUrlWorkspace {
+  urlInput: string;
+  videoTitle: string;
+  videoAuthor: string;
+  transcript: string;
+  analysisMode: AnalysisMode;
+  analysis: StoryAnalysisResponse | null;
+  generatedIdeaKeys: string[];
+  glossaryAdded: boolean;
+}
 
 interface Props {
   project: GameProject;
@@ -90,6 +103,8 @@ export default function UrlToScriptTab({
   );
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const [generatedIdeaKeys, setGeneratedIdeaKeys] = useState<string[]>([]);
+  const [draftHydratedFor, setDraftHydratedFor] = useState<string | null>(null);
 
   // Custom angle option after analysis
   const [customTitle, setCustomTitle] = useState("");
@@ -117,6 +132,94 @@ export default function UrlToScriptTab({
         setServerKeyConfigured(false);
       });
   }, []);
+
+  // Load saved URL analysis draft per game so switching tabs/reloading never loses the 4 ideas
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(
+        `${URL_DRAFT_STORAGE_PREFIX}${project.slug}`
+      );
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<SavedUrlWorkspace>;
+        setUrlInput(saved.urlInput ?? "");
+        setVideoTitle(saved.videoTitle ?? "");
+        setVideoAuthor(saved.videoAuthor ?? "");
+        setTranscript(saved.transcript ?? "");
+        setAnalysisMode(
+          saved.analysisMode === "fast" ? "fast" : "multimodal"
+        );
+        setAnalysis(saved.analysis ?? null);
+        setGeneratedIdeaKeys(
+          Array.isArray(saved.generatedIdeaKeys) ? saved.generatedIdeaKeys : []
+        );
+        setGlossaryAdded(Boolean(saved.glossaryAdded));
+      } else {
+        setUrlInput("");
+        setVideoTitle("");
+        setVideoAuthor("");
+        setTranscript("");
+        setAnalysis(null);
+        setGeneratedIdeaKeys([]);
+        setGlossaryAdded(false);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setDraftHydratedFor(project.slug);
+    }
+  }, [project.slug]);
+
+  useEffect(() => {
+    if (draftHydratedFor !== project.slug) return;
+    try {
+      const payload: SavedUrlWorkspace = {
+        urlInput,
+        videoTitle,
+        videoAuthor,
+        transcript,
+        analysisMode,
+        analysis,
+        generatedIdeaKeys,
+        glossaryAdded,
+      };
+      localStorage.setItem(
+        `${URL_DRAFT_STORAGE_PREFIX}${project.slug}`,
+        JSON.stringify(payload)
+      );
+    } catch {
+      // ignore storage quota
+    }
+  }, [
+    draftHydratedFor,
+    project.slug,
+    urlInput,
+    videoTitle,
+    videoAuthor,
+    transcript,
+    analysisMode,
+    analysis,
+    generatedIdeaKeys,
+    glossaryAdded,
+  ]);
+
+  function handleResetUrlSession() {
+    setUrlInput("");
+    setVideoTitle("");
+    setVideoAuthor("");
+    setTranscript("");
+    setAnalysis(null);
+    setGeneratedIdeaKeys([]);
+    setGlossaryAdded(false);
+    setFetchWarning(null);
+    setFetchError(null);
+    setAnalyzeError(null);
+    setGenerateError(null);
+    try {
+      localStorage.removeItem(`${URL_DRAFT_STORAGE_PREFIX}${project.slug}`);
+    } catch {
+      // ignore
+    }
+  }
 
   function handleSaveClientKey(val: string) {
     setClientApiKey(val);
@@ -215,6 +318,7 @@ export default function UrlToScriptTab({
         throw new Error(data.error || "เรียบเรียงเนื้อเรื่องไม่สำเร็จ");
       }
       setAnalysis(data.analysis);
+      setGeneratedIdeaKeys([]);
     } catch (err) {
       setAnalyzeError(
         err instanceof Error ? err.message : "เรียบเรียงเนื้อเรื่องไม่สำเร็จ"
@@ -306,6 +410,9 @@ export default function UrlToScriptTab({
         isCustom: true,
       };
 
+      setGeneratedIdeaKeys((prev) =>
+        prev.includes(params.key) ? prev : [...prev, params.key]
+      );
       onScriptGenerated(newScript);
     } catch (err) {
       setGenerateError(
@@ -339,7 +446,18 @@ export default function UrlToScriptTab({
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {(urlInput || analysis) && (
+              <button
+                type="button"
+                onClick={handleResetUrlSession}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#2a3147] bg-[#0b0e16] px-2.5 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:text-white"
+                title="ล้างผลวิเคราะห์เพื่อเริ่มลิงก์ใหม่"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                เริ่มลิงก์ใหม่
+              </button>
+            )}
             {serverKeyConfigured ? (
               <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
                 <Check className="h-3.5 w-3.5 shrink-0" />
@@ -869,6 +987,11 @@ export default function UrlToScriptTab({
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               กำลังเขียนสคริปต์ TH...
                             </>
+                          ) : generatedIdeaKeys.includes(keyTh) ? (
+                            <>
+                              <Check className="h-3.5 w-3.5" />
+                              สร้าง TH แล้ว (สร้างซ้ำ)
+                            </>
                           ) : (
                             <>
                               สร้างสคริปต์พูด (TH)
@@ -896,6 +1019,11 @@ export default function UrlToScriptTab({
                             <>
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               Generating EN...
+                            </>
+                          ) : generatedIdeaKeys.includes(keyEn) ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-400" />
+                              EN Generated (Redo)
                             </>
                           ) : (
                             <>

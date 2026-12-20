@@ -16,6 +16,8 @@ import {
   Languages,
   Lock,
   Mic,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RotateCcw,
   Search,
@@ -58,6 +60,7 @@ import type {
 
 const PROJECTS_STORAGE_KEY = "game_voice_studio_state_v2";
 const CONFIG_STORAGE_KEY = "game_voice_studio_channel_config_v1";
+const UI_PREFS_STORAGE_KEY = "game_voice_studio_ui_prefs_v1";
 
 type ActiveTab = "url" | "studio" | "pipeline" | "knowledge" | "settings";
 type KnowledgeSubTab = "glossary" | "facts";
@@ -106,9 +109,9 @@ export default function VoiceStudioApp({
   const [statusFilter, setStatusFilter] = useState<"all" | ProductionStatus>(
     "all"
   );
-  const [selectedScriptId, setSelectedScriptId] = useState<string>(
-    initialProjects[0]?.scripts[0]?.id ?? ""
-  );
+  const [selectedScriptId, setSelectedScriptId] = useState<string>("");
+  const [showLibrary, setShowLibrary] = useState(true);
+  const [showSampleScripts, setShowSampleScripts] = useState(false);
 
   const [keepV3Tags, setKeepV3Tags] = useState(
     initialChannelConfig.voiceProfile.defaultModel === "eleven_v3"
@@ -156,7 +159,22 @@ export default function VoiceStudioApp({
           }));
           setProjects(normalized);
           setSelectedGameSlug(normalized[0].slug);
-          setSelectedScriptId(normalized[0].scripts[0]?.id ?? "");
+          const firstCustom = normalized[0].scripts.find((s) => s.isCustom);
+          setSelectedScriptId(firstCustom?.id ?? "");
+        }
+      }
+
+      const savedUi = localStorage.getItem(UI_PREFS_STORAGE_KEY);
+      if (savedUi) {
+        const parsedUi = JSON.parse(savedUi) as {
+          showLibrary?: boolean;
+          showSampleScripts?: boolean;
+        };
+        if (typeof parsedUi.showLibrary === "boolean") {
+          setShowLibrary(parsedUi.showLibrary);
+        }
+        if (typeof parsedUi.showSampleScripts === "boolean") {
+          setShowSampleScripts(parsedUi.showSampleScripts);
         }
       }
 
@@ -194,10 +212,14 @@ export default function VoiceStudioApp({
     try {
       localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projects));
       localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(channelConfig));
+      localStorage.setItem(
+        UI_PREFS_STORAGE_KEY,
+        JSON.stringify({ showLibrary, showSampleScripts })
+      );
     } catch {
       // Ignore storage quota errors
     }
-  }, [projects, channelConfig, hydrated]);
+  }, [projects, channelConfig, showLibrary, showSampleScripts, hydrated]);
 
   // Auto-sync Keep v3 [tags] toggle whenever user switches locked model in Channel Lock
   useEffect(() => {
@@ -210,26 +232,45 @@ export default function VoiceStudioApp({
     [projects, selectedGameSlug]
   );
 
-  const filteredScripts = useMemo(() => {
+  const visibleScriptsForGame = useMemo(() => {
     if (!currentProject) return [];
-    return currentProject.scripts.filter((s) => {
+    if (showSampleScripts) return currentProject.scripts;
+    return currentProject.scripts.filter((s) => Boolean(s.isCustom));
+  }, [currentProject, showSampleScripts]);
+
+  const sampleScriptsCount = useMemo(() => {
+    if (!currentProject) return 0;
+    return currentProject.scripts.filter((s) => !s.isCustom).length;
+  }, [currentProject]);
+
+  const filteredScripts = useMemo(() => {
+    return visibleScriptsForGame.filter((s) => {
       if (langFilter !== "all" && s.lang !== langFilter) return false;
       if (formatFilter !== "all" && s.format !== formatFilter) return false;
       if (statusFilter !== "all" && (s.status ?? "scripting") !== statusFilter)
         return false;
       return true;
     });
-  }, [currentProject, langFilter, formatFilter, statusFilter]);
+  }, [visibleScriptsForGame, langFilter, formatFilter, statusFilter]);
 
   const currentScript = useMemo(() => {
     if (!currentProject) return null;
+    if (visibleScriptsForGame.length === 0) return null;
     return (
-      currentProject.scripts.find((s) => s.id === selectedScriptId) ??
+      visibleScriptsForGame.find((s) => s.id === selectedScriptId) ??
       filteredScripts[0] ??
-      currentProject.scripts[0] ??
+      visibleScriptsForGame[0] ??
       null
     );
-  }, [currentProject, selectedScriptId, filteredScripts]);
+  }, [currentProject, visibleScriptsForGame, selectedScriptId, filteredScripts]);
+
+  const pipelineProjects = useMemo(() => {
+    if (showSampleScripts) return projects;
+    return projects.map((p) => ({
+      ...p,
+      scripts: p.scripts.filter((s) => Boolean(s.isCustom)),
+    }));
+  }, [projects, showSampleScripts]);
 
   const ttsResult = useMemo(() => {
     if (!currentScript || !currentProject) return null;
@@ -440,14 +481,17 @@ export default function VoiceStudioApp({
   }
 
   function handleDeleteScript(scriptId: string) {
-    if (!currentProject || currentProject.scripts.length <= 1) return;
+    if (!currentProject) return;
     const remaining = currentProject.scripts.filter((s) => s.id !== scriptId);
     updateCurrentProject((proj) => ({
       ...proj,
       scripts: remaining,
     }));
     if (selectedScriptId === scriptId) {
-      setSelectedScriptId(remaining[0]?.id ?? "");
+      const nextVisible = showSampleScripts
+        ? remaining
+        : remaining.filter((s) => Boolean(s.isCustom));
+      setSelectedScriptId(nextVisible[0]?.id ?? "");
     }
   }
 
@@ -562,10 +606,13 @@ export default function VoiceStudioApp({
   function handleResetToRepoDefaults() {
     localStorage.removeItem(PROJECTS_STORAGE_KEY);
     localStorage.removeItem(CONFIG_STORAGE_KEY);
+    localStorage.removeItem(UI_PREFS_STORAGE_KEY);
     setProjects(initialProjects);
     setChannelConfig(initialChannelConfig);
+    setShowLibrary(true);
+    setShowSampleScripts(false);
     setSelectedGameSlug(initialProjects[0]?.slug ?? "silver-palace");
-    setSelectedScriptId(initialProjects[0]?.scripts[0]?.id ?? "");
+    setSelectedScriptId("");
   }
 
   if (!currentProject) {
@@ -792,7 +839,8 @@ export default function VoiceStudioApp({
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6">
-        {activeTab === "url" && (
+        {/* Keep URL -> Script mounted while hidden so analyzed story & 4 ideas persist smoothly */}
+        <div className={activeTab === "url" ? "block" : "hidden"}>
           <UrlToScriptTab
             project={currentProject}
             channelConfig={channelConfig}
@@ -836,168 +884,277 @@ export default function VoiceStudioApp({
               setActiveTab("studio");
             }}
           />
-        )}
+        </div>
 
         {activeTab === "studio" && (
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* LEFT: Script Library */}
-            <aside className="flex min-w-0 flex-col gap-3 lg:col-span-3">
-              <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-3.5">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      Script Library
-                    </h2>
-                    <p className="text-[11px] text-slate-500">
-                      {currentProject.subtitle}
-                    </p>
-                  </div>
+          <div className="flex flex-col gap-4">
+            {/* Compact Studio Toolbar: Open/Close Script Library + Toggle Starter Samples */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#1f2433] bg-[#11141d] px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLibrary((v) => !v)}
+                  className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                    showLibrary
+                      ? "border-[#e2c275]/50 bg-[#e2c275]/15 text-[#e2c275]"
+                      : "border-[#283045] bg-[#0a0c12] text-slate-300 hover:text-white"
+                  }`}
+                >
+                  {showLibrary ? (
+                    <>
+                      <PanelLeftClose className="h-3.5 w-3.5" />
+                      ซ่อน Script Library
+                    </>
+                  ) : (
+                    <>
+                      <PanelLeftOpen className="h-3.5 w-3.5" />
+                      เปิด Script Library ({visibleScriptsForGame.length})
+                    </>
+                  )}
+                </button>
+
+                {sampleScriptsCount > 0 && (
+                  <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#222738] bg-[#0a0c12] px-2.5 py-1.5 text-xs text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={showSampleScripts}
+                      onChange={(e) => setShowSampleScripts(e.target.checked)}
+                      className="accent-[#e2c275]"
+                    />
+                    แสดงสคริปต์ตัวอย่าง ({sampleScriptsCount})
+                  </label>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("url")}
+                  className="flex items-center gap-1.5 rounded-lg border border-[#2c3550] bg-[#171c2b] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[#e2c275]/60 hover:text-white"
+                >
+                  <Wand2 className="h-3.5 w-3.5 text-[#e2c275]" />
+                  สร้างเพิ่มจาก URL
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBlueprintModal(true)}
+                  className="flex items-center gap-1 rounded-lg bg-[#e2c275] px-3 py-1.5 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  สคริปต์เปล่า
+                </button>
+              </div>
+            </div>
+
+            {!currentScript ? (
+              /* Clean Empty State — makes it crystal clear to start from 1. URL -> Script */
+              <div className="mx-auto flex w-full max-w-2xl flex-col items-center justify-center rounded-2xl border border-dashed border-[#2b334b] bg-[#11141d] px-6 py-12 text-center">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#e2c275]/30 bg-[#e2c275]/10 text-[#e2c275]">
+                  <Wand2 className="h-6 w-6" />
+                </div>
+                <h2 className="text-base font-semibold text-white sm:text-lg">
+                  ยังไม่มีสคริปต์ใน Library — เริ่มจากวางลิงก์ YouTube ก่อนครับ
+                </h2>
+                <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-400 sm:text-sm">
+                  ไปที่ขั้นตอน <b className="text-[#e2c275]">1. สร้างจาก URL</b> วางลิงก์คลิปตัวอย่าง → ให้ Gemini เรียบเรียงเนื้อเรื่อง → กดสร้างสคริปต์พูด แล้วสคริปต์พร้อมแปลงคำอ่าน ElevenLabs จะเด้งมาที่นี่อัตโนมัติ
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                   <button
-                    onClick={() => setShowBlueprintModal(true)}
-                    className="flex items-center gap-1 rounded-lg bg-[#e2c275] px-2.5 py-1.5 text-[11px] font-semibold text-[#0b0d12] transition hover:bg-[#edd28f]"
+                    type="button"
+                    onClick={() => setActiveTab("url")}
+                    className="flex items-center gap-2 rounded-xl bg-[#e2c275] px-5 py-2.5 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] sm:text-sm"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    New Script
+                    <Wand2 className="h-4 w-4" />
+                    ไปที่ 1. สร้างจาก URL
+                    <ArrowRight className="h-4 w-4" />
                   </button>
-                </div>
-
-                {/* Filters */}
-                <div className="mb-2 flex flex-wrap gap-1.5">
-                  {(["all", "th", "en"] as const).map((l) => (
-                    <button
-                      key={l}
-                      onClick={() => setLangFilter(l)}
-                      className={`rounded-md px-2 py-1 text-[11px] font-medium uppercase transition ${
-                        langFilter === l
-                          ? "bg-white/15 text-white"
-                          : "bg-[#0b0d12] text-slate-400 hover:text-slate-200"
-                      }`}
-                    >
-                      {l === "all" ? "All Lang" : l}
-                    </button>
-                  ))}
-                  <span className="mx-0.5 text-slate-700">|</span>
-                  {(["all", "short", "long"] as const).map((f) => (
-                    <button
-                      key={f}
-                      onClick={() => setFormatFilter(f)}
-                      className={`rounded-md px-2 py-1 text-[11px] font-medium uppercase transition ${
-                        formatFilter === f
-                          ? "bg-white/15 text-white"
-                          : "bg-[#0b0d12] text-slate-400 hover:text-slate-200"
-                      }`}
-                    >
-                      {f === "all" ? "All" : f}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Status Filter */}
-                <div className="mb-3">
-                  <select
-                    value={statusFilter}
-                    onChange={(e) =>
-                      setStatusFilter(
-                        e.target.value as "all" | ProductionStatus
-                      )
-                    }
-                    className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-2.5 py-1.5 text-[11px] text-slate-300 outline-none focus:border-[#e2c275]"
+                  <button
+                    type="button"
+                    onClick={() => setShowBlueprintModal(true)}
+                    className="rounded-xl border border-[#2c3550] bg-[#171c2b] px-4 py-2.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:text-white"
                   >
-                    <option value="all">All Statuses ({currentProject.scripts.length})</option>
-                    {STATUS_ORDER.map((st) => (
-                      <option key={st} value={st}>
-                        {STATUS_META[st].labelTh} ({STATUS_META[st].label})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Script List */}
-                <div className="flex max-h-[58vh] flex-col gap-2 overflow-y-auto pr-1">
-                  {filteredScripts.map((script) => {
-                    const isSelected = currentScript?.id === script.id;
-                    const stMeta =
-                      STATUS_META[script.status ?? "scripting"] ??
-                      STATUS_META.scripting;
-                    const previewExport = buildTtsExport(
-                      script,
-                      currentProject.glossary,
-                      false
-                    );
-                    return (
-                      <div
-                        key={script.id}
-                        onClick={() => setSelectedScriptId(script.id)}
-                        className={`group cursor-pointer rounded-xl border p-3 transition ${
-                          isSelected
-                            ? "border-[#e2c275]/60 bg-[#171b26] shadow-[0_0_0_1px_rgba(226,194,117,0.18)]"
-                            : "border-[#1d2231] bg-[#0c0e14] hover:border-[#2d354d]"
-                        }`}
-                      >
-                        <div className="mb-1.5 flex items-center justify-between gap-1.5">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <span
-                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                                script.lang === "th"
-                                  ? "bg-sky-500/15 text-sky-300"
-                                  : "bg-violet-500/15 text-violet-300"
-                              }`}
-                            >
-                              {script.lang}
-                            </span>
-                            <span
-                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                                script.format === "short"
-                                  ? "bg-amber-500/15 text-amber-300"
-                                  : "bg-emerald-500/15 text-emerald-300"
-                              }`}
-                            >
-                              {script.format === "short" ? "9:16" : "16:9"}
-                            </span>
-                            <span
-                              className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${stMeta.pillClass}`}
-                            >
-                              {stMeta.labelTh}
-                            </span>
-                          </div>
-                          {currentProject.scripts.length > 1 && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteScript(script.id);
-                              }}
-                              title="Delete script"
-                              className="text-slate-500 opacity-0 transition hover:text-rose-400 group-hover:opacity-100"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
-                        <p className="line-clamp-2 break-words text-xs font-medium leading-snug text-slate-100 [overflow-wrap:anywhere]">
-                          {script.title}
-                        </p>
-                        <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-                          <span>
-                            {previewExport.stats.chars.toLocaleString()} chars
-                          </span>
-                          <span>{previewExport.stats.formattedRange}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {filteredScripts.length === 0 && (
-                    <p className="py-6 text-center text-xs text-slate-500">
-                      ไม่พบสคริปต์ตามตัวกรองนี้
-                    </p>
+                    + สร้างจากแม่พิมพ์เปล่า
+                  </button>
+                  {sampleScriptsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowSampleScripts(true)}
+                      className="rounded-xl border border-[#222738] bg-[#0a0c12] px-4 py-2.5 text-xs text-slate-400 transition hover:border-[#e2c275]/40 hover:text-[#e2c275]"
+                    >
+                      เปิดดูสคริปต์ตัวอย่าง ({sampleScriptsCount})
+                    </button>
                   )}
                 </div>
               </div>
-            </aside>
+            ) : (
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                {/* LEFT: Collapsible Script Library */}
+                {showLibrary && (
+                  <aside className="flex min-w-0 flex-col gap-3 lg:col-span-3">
+                    <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-3.5">
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <div>
+                          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            Script Library ({visibleScriptsForGame.length})
+                          </h2>
+                          <p className="text-[11px] text-slate-500">
+                            {currentProject.subtitle}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => setShowLibrary(false)}
+                          title="ซ่อน Library"
+                          className="rounded-md p-1 text-slate-500 hover:bg-white/10 hover:text-white"
+                        >
+                          <PanelLeftClose className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
 
-            {/* CENTER: Interactive Script Beat Editor */}
-            <section className="flex min-w-0 flex-col gap-4 lg:col-span-5">
-              {currentScript ? (
-                <>
+                      {/* Filters */}
+                      <div className="mb-2 flex flex-wrap gap-1.5">
+                        {(["all", "th", "en"] as const).map((l) => (
+                          <button
+                            key={l}
+                            onClick={() => setLangFilter(l)}
+                            className={`rounded-md px-2 py-1 text-[11px] font-medium uppercase transition ${
+                              langFilter === l
+                                ? "bg-white/15 text-white"
+                                : "bg-[#0b0d12] text-slate-400 hover:text-slate-200"
+                            }`}
+                          >
+                            {l === "all" ? "All Lang" : l}
+                          </button>
+                        ))}
+                        <span className="mx-0.5 text-slate-700">|</span>
+                        {(["all", "short", "long"] as const).map((f) => (
+                          <button
+                            key={f}
+                            onClick={() => setFormatFilter(f)}
+                            className={`rounded-md px-2 py-1 text-[11px] font-medium uppercase transition ${
+                              formatFilter === f
+                                ? "bg-white/15 text-white"
+                                : "bg-[#0b0d12] text-slate-400 hover:text-slate-200"
+                            }`}
+                          >
+                            {f === "all" ? "All" : f}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Status Filter */}
+                      <div className="mb-3">
+                        <select
+                          value={statusFilter}
+                          onChange={(e) =>
+                            setStatusFilter(
+                              e.target.value as "all" | ProductionStatus
+                            )
+                          }
+                          className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-2.5 py-1.5 text-[11px] text-slate-300 outline-none focus:border-[#e2c275]"
+                        >
+                          <option value="all">
+                            All Statuses ({visibleScriptsForGame.length})
+                          </option>
+                          {STATUS_ORDER.map((st) => (
+                            <option key={st} value={st}>
+                              {STATUS_META[st].labelTh} ({STATUS_META[st].label})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Script List */}
+                      <div className="flex max-h-[58vh] flex-col gap-2 overflow-y-auto pr-1">
+                        {filteredScripts.map((script) => {
+                          const isSelected = currentScript?.id === script.id;
+                          const stMeta =
+                            STATUS_META[script.status ?? "scripting"] ??
+                            STATUS_META.scripting;
+                          const previewExport = buildTtsExport(
+                            script,
+                            currentProject.glossary,
+                            false
+                          );
+                          return (
+                            <div
+                              key={script.id}
+                              onClick={() => setSelectedScriptId(script.id)}
+                              className={`group cursor-pointer rounded-xl border p-3 transition ${
+                                isSelected
+                                  ? "border-[#e2c275]/60 bg-[#171b26] shadow-[0_0_0_1px_rgba(226,194,117,0.18)]"
+                                  : "border-[#1d2231] bg-[#0c0e14] hover:border-[#2d354d]"
+                              }`}
+                            >
+                              <div className="mb-1.5 flex items-center justify-between gap-1.5">
+                                <div className="flex flex-wrap items-center gap-1">
+                                  {!script.isCustom && (
+                                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">
+                                      ตัวอย่าง
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                      script.lang === "th"
+                                        ? "bg-sky-500/15 text-sky-300"
+                                        : "bg-violet-500/15 text-violet-300"
+                                    }`}
+                                  >
+                                    {script.lang}
+                                  </span>
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                      script.format === "short"
+                                        ? "bg-amber-500/15 text-amber-300"
+                                        : "bg-emerald-500/15 text-emerald-300"
+                                    }`}
+                                  >
+                                    {script.format === "short" ? "9:16" : "16:9"}
+                                  </span>
+                                  <span
+                                    className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${stMeta.pillClass}`}
+                                  >
+                                    {stMeta.labelTh}
+                                  </span>
+                                </div>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteScript(script.id);
+                                  }}
+                                  title="Delete script"
+                                  className="text-slate-500 opacity-0 transition hover:text-rose-400 group-hover:opacity-100"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                              <p className="line-clamp-2 break-words text-xs font-medium leading-snug text-slate-100 [overflow-wrap:anywhere]">
+                                {script.title}
+                              </p>
+                              <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                                <span>
+                                  {previewExport.stats.chars.toLocaleString()} chars
+                                </span>
+                                <span>{previewExport.stats.formattedRange}</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {filteredScripts.length === 0 && (
+                          <p className="py-6 text-center text-xs text-slate-500">
+                            ไม่พบสคริปต์ตามตัวกรองนี้
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </aside>
+                )}
+
+                {/* CENTER: Interactive Script Beat Editor */}
+                <section
+                  className={`flex min-w-0 flex-col gap-4 ${
+                    showLibrary ? "lg:col-span-5" : "lg:col-span-7"
+                  }`}
+                >
                   {/* Script Header Metadata Card */}
                   <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -1233,16 +1390,14 @@ export default function VoiceStudioApp({
                       Add Beat / Chapter
                     </button>
                   </div>
-                </>
-              ) : (
-                <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-8 text-center text-sm text-slate-400">
-                  เลือกสคริปต์ด้านซ้าย หรือกด <b>New Script</b> จาก Blueprint ได้เลยครับ
-                </div>
-              )}
-            </section>
+                </section>
 
-            {/* RIGHT: Live ElevenLabs & Cardboard Export Panel */}
-            <aside className="min-w-0 lg:col-span-4">
+                {/* RIGHT: Live ElevenLabs & Cardboard Export Panel */}
+                <aside
+                  className={`min-w-0 ${
+                    showLibrary ? "lg:col-span-4" : "lg:col-span-5"
+                  }`}
+                >
               {currentScript && ttsResult && (
                 <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 lg:sticky lg:top-[74px]">
                   {/* Live Stats Strip */}
@@ -1598,14 +1753,16 @@ export default function VoiceStudioApp({
                   )}
                 </div>
               )}
-            </aside>
+                </aside>
+              </div>
+            )}
           </div>
         )}
 
         {/* PIPELINE BOARD TAB */}
         {activeTab === "pipeline" && (
           <PipelineBoardTab
-            projects={projects}
+            projects={pipelineProjects}
             activeGameSlug={currentProject.slug}
             onSelectScript={(gameSlug, scriptId) => {
               setSelectedGameSlug(gameSlug);
