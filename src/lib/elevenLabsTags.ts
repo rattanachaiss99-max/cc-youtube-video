@@ -101,10 +101,6 @@ export const ELEVENLABS_V3_TAG_CATEGORIES: ElevenLabsTagCategory[] = [
   },
 ];
 
-export const ALL_OFFICIAL_V3_TAGS: string[] = ELEVENLABS_V3_TAG_CATEGORIES.flatMap(
-  (c) => c.tags.map((t) => t.tag)
-);
-
 export function buildGeminiV3TagPromptBlock(format: "short" | "long"): string {
   const maxTags = format === "short" ? "3 to 5" : "8 to 12";
   const lines = ELEVENLABS_V3_TAG_CATEGORIES.map(

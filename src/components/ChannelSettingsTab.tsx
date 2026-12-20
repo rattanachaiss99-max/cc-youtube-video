@@ -136,7 +136,7 @@ export default function ChannelSettingsTab({
           </span>
         </div>
         <p className="mb-4 text-xs text-slate-400">
-          ใช้สำรองข้อมูลทั้งหมด (ทุกเกม + ทุกสคริปต์ + สถานะ Pipeline + Glossary + ค่า Channel Lock) เป็นไฟล์เดียว เพื่อเปิดทำงานต่อบนคอมหรือมือถือเครื่องอื่นได้ทันทีโดยไม่ต้องต่อ Database
+          ใช้สำรองข้อมูลทั้งหมด (ทุกเกม + ทุกสคริปต์ + Glossary + Facts + ค่า Channel Lock) เป็นไฟล์เดียว เพื่อเปิดทำงานต่อบนคอมหรือมือถือเครื่องอื่นได้ทันทีโดยไม่ต้องต่อ Database
         </p>
 
         <div className="flex flex-wrap items-center gap-2.5">

@@ -2,7 +2,6 @@ import type {
   ChannelConfig,
   GameScript,
   GlossaryTerm,
-  ProductionStatus,
   ScriptBeat,
   ScriptFormat,
   ScriptLang,
@@ -210,21 +209,6 @@ export function parseMarkdownScript(
     ? "Multilingual v2 | Speed 1.08 | Stability 0.40"
     : "Multilingual v2 | Speed 1.04 | Stability 0.50";
 
-  const statusMatch = raw.match(/\*\*Status:\*\*\s*`?([a-z_]+)`?/i);
-  const validStatuses: ProductionStatus[] = [
-    "idea",
-    "scripting",
-    "voice_ready",
-    "editing",
-    "published",
-  ];
-  const parsedStatus = statusMatch
-    ? (statusMatch[1].toLowerCase() as ProductionStatus)
-    : "scripting";
-  const status: ProductionStatus = validStatuses.includes(parsedStatus)
-    ? parsedStatus
-    : "scripting";
-
   const refMatch = raw.match(/\*\*Reference(?:\s+URL)?:\*\*\s*`?(https?:\/\/[^\s`]+)`?/i);
   const referenceUrl = refMatch ? refMatch[1].trim() : undefined;
 
@@ -262,7 +246,6 @@ export function parseMarkdownScript(
     gameSlug,
     lang,
     format,
-    status,
     referenceUrl,
     targetDuration,
     tone,
@@ -283,7 +266,6 @@ export function serializeScriptToMarkdown(script: GameScript): string {
     `- **Game:** \`${script.gameSlug}\``,
     `- **Language:** \`${script.lang.toUpperCase()}\``,
     `- **Format:** ${aspect}`,
-    `- **Status:** \`${script.status}\``,
     `- **Target Duration:** \`${script.targetDuration}\``,
     `- **Tone:** ${script.tone}`,
     `- **ElevenLabs Preset:** ${script.elevenLabsPreset}`,

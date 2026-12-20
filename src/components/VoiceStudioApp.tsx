@@ -150,17 +150,9 @@ export default function VoiceStudioApp({
       if (savedProjects) {
         const parsed = JSON.parse(savedProjects) as GameProject[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Ensure every script has a valid status field
-          const normalized = parsed.map((proj) => ({
-            ...proj,
-            scripts: proj.scripts.map((s) => ({
-              ...s,
-              status: s.status ?? "scripting",
-            })),
-          }));
-          setProjects(normalized);
-          setSelectedGameSlug(normalized[0].slug);
-          const firstCustom = normalized[0].scripts.find((s) => s.isCustom);
+          setProjects(parsed);
+          setSelectedGameSlug(parsed[0].slug);
+          const firstCustom = parsed[0].scripts.find((s) => s.isCustom);
           setSelectedScriptId(firstCustom?.id ?? "");
         }
       }
@@ -347,16 +339,11 @@ export default function VoiceStudioApp({
     }, 1800);
   }
 
-  function updateProjectBySlug(
-    slug: string,
-    updater: (proj: GameProject) => GameProject
-  ) {
-    setProjects((prev) => prev.map((p) => (p.slug === slug ? updater(p) : p)));
-  }
-
   function updateCurrentProject(updater: (proj: GameProject) => GameProject) {
     if (!currentProject) return;
-    updateProjectBySlug(currentProject.slug, updater);
+    setProjects((prev) =>
+      prev.map((p) => (p.slug === currentProject.slug ? updater(p) : p))
+    );
   }
 
   function updateCurrentScript(updater: (script: GameScript) => GameScript) {

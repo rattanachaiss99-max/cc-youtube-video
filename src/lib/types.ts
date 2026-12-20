@@ -1,11 +1,5 @@
 export type ScriptLang = "th" | "en";
 export type ScriptFormat = "short" | "long";
-export type ProductionStatus =
-  | "idea"
-  | "scripting"
-  | "voice_ready"
-  | "editing"
-  | "published";
 
 export type BlueprintId =
   | "3-mistakes-short"
@@ -68,7 +62,6 @@ export interface GameScript {
   gameSlug: string;
   lang: ScriptLang;
   format: ScriptFormat;
-  status: ProductionStatus;
   blueprintId?: BlueprintId;
   referenceUrl?: string;
   targetDuration: string;

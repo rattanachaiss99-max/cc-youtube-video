@@ -1,36 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractYouTubeId, fetchYouTubeOembed } from "@/lib/youtube";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
-function extractYouTubeId(rawUrl: string): string | null {
-  const trimmed = rawUrl.trim();
-  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) return trimmed;
-  try {
-    const u = new URL(trimmed);
-    if (u.hostname.includes("youtu.be")) {
-      const id = u.pathname.replace(/^\/+/, "").split("/")[0];
-      return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
-    }
-    if (u.searchParams.has("v")) {
-      const id = u.searchParams.get("v") || "";
-      return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
-    }
-    const shortsMatch = u.pathname.match(
-      /\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})/
-    );
-    if (shortsMatch) return shortsMatch[1];
-  } catch {
-    const fallback = trimmed.match(
-      /(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/
-    );
-    if (fallback) return fallback[1];
-  }
-  return null;
-}
 
 function decodeHtmlEntities(input: string): string {
   return input
@@ -278,19 +253,10 @@ export async function POST(req: NextRequest) {
 
     const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
-    const oembedPromise = fetch(
-      `https://www.youtube.com/oembed?url=${encodeURIComponent(
-        canonicalUrl
-      )}&format=json`
-    )
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
+    const oembedPromise = fetchYouTubeOembed(canonicalUrl);
 
     const extracted = await fetchVideoAndTracks(videoId);
-    const oembed = (await oembedPromise) as {
-      title?: string;
-      author_name?: string;
-    } | null;
+    const oembed = await oembedPromise;
 
     const title =
       extracted.title || oembed?.title || `YouTube Video (${videoId})`;

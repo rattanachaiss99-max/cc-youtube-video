@@ -1,3 +1,5 @@
+import { normalizeYouTubeWatchUrl } from "./youtube";
+
 export interface GeminiJsonOptions {
   apiKey?: string;
   model?: string;
@@ -12,35 +14,6 @@ export function resolveGeminiApiKey(clientKey?: string): string | null {
   if (fromEnv) return fromEnv;
   const fromClient = clientKey?.trim();
   if (fromClient) return fromClient;
-  return null;
-}
-
-export function normalizeYouTubeWatchUrl(rawUrl?: string): string | null {
-  const trimmed = rawUrl?.trim() ?? "";
-  if (!trimmed) return null;
-  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) {
-    return `https://www.youtube.com/watch?v=${trimmed}`;
-  }
-  try {
-    const u = new URL(trimmed);
-    if (u.hostname.includes("youtu.be")) {
-      const id = u.pathname.replace(/^\/+/, "").split("/")[0];
-      return /^[A-Za-z0-9_-]{11}$/.test(id)
-        ? `https://www.youtube.com/watch?v=${id}`
-        : null;
-    }
-    if (u.searchParams.has("v")) {
-      const id = u.searchParams.get("v") || "";
-      return /^[A-Za-z0-9_-]{11}$/.test(id)
-        ? `https://www.youtube.com/watch?v=${id}`
-        : null;
-    }
-    const match = u.pathname.match(/\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})/);
-    if (match) return `https://www.youtube.com/watch?v=${match[1]}`;
-  } catch {
-    const fallback = trimmed.match(/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/);
-    if (fallback) return `https://www.youtube.com/watch?v=${fallback[1]}`;
-  }
   return null;
 }
 

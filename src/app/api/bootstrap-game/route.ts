@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  callGeminiJson,
-  normalizeYouTubeWatchUrl,
-  resolveGeminiApiKey,
-} from "@/lib/geminiServer";
+import { callGeminiJson, resolveGeminiApiKey } from "@/lib/geminiServer";
+import { fetchYouTubeOembed, normalizeYouTubeWatchUrl } from "@/lib/youtube";
 import type { GlossaryTerm } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -46,26 +43,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Grab reliable video title & author via oEmbed for extra grounding
-    let videoTitle = "";
-    let videoAuthor = "";
-    try {
-      const oembedRes = await fetch(
-        `https://www.youtube.com/oembed?url=${encodeURIComponent(
-          canonicalYt
-        )}&format=json`
-      );
-      if (oembedRes.ok) {
-        const oembed = (await oembedRes.json()) as {
-          title?: string;
-          author_name?: string;
-        };
-        videoTitle = oembed.title ?? "";
-        videoAuthor = oembed.author_name ?? "";
-      }
-    } catch {
-      // optional metadata
-    }
+    const oembed = await fetchYouTubeOembed(canonicalYt);
+    const videoTitle = oembed?.title ?? "";
+    const videoAuthor = oembed?.author_name ?? "";
 
     const systemInstruction = `You are a gaming research specialist bootstrapping a brand-new Game Cartridge inside a bilingual (Thai + English) ElevenLabs voiceover studio.
 You are directly WATCHING and LISTENING to a public YouTube video about a video game (e.g., official trailer, gameplay showcase, beginner guide, or lore breakdown).

@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  callGeminiJson,
-  normalizeYouTubeWatchUrl,
-  resolveGeminiApiKey,
-} from "@/lib/geminiServer";
+import { callGeminiJson, resolveGeminiApiKey } from "@/lib/geminiServer";
+import { normalizeYouTubeWatchUrl } from "@/lib/youtube";
 import type { BlueprintId, GlossaryTerm, ScriptFormat } from "@/lib/types";
 
 export const runtime = "nodejs";

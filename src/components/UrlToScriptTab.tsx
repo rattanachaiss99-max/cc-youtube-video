@@ -400,7 +400,6 @@ export default function UrlToScriptTab({
         gameSlug: project.slug,
         lang: params.lang,
         format: params.format,
-        status: "scripting",
         blueprintId: params.blueprintId,
         referenceUrl: urlInput.trim() || undefined,
         targetDuration: data.script.targetDuration,
