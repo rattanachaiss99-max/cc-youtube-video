@@ -314,22 +314,22 @@ export default function UrlToScriptTab({
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-5">
       {/* Top Step Progress & Gemini Key Status */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] p-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <Wand2 className="h-4 w-4 text-[#e2c275]" />
-            <h2 className="text-sm font-semibold text-white sm:text-base">
+            <Wand2 className="h-4 w-4 shrink-0 text-[#e2c275]" />
+            <h2 className="break-words text-sm font-semibold text-white sm:text-base">
               URL → เรียบเรียงเนื้อเรื่อง → สคริปต์พูด ({project.name})
             </h2>
           </div>
-          <p className="mt-0.5 text-xs text-slate-400">
+          <p className="mt-0.5 break-words text-xs text-slate-400">
             วางลิงก์ YouTube (หรือวาง Transcript) → ให้ Gemini เรียบเรียงเนื้อเรื่อง + แตก 4 ไอเดียตอน → กดสร้างสคริปต์พูดเข้า Studio ทันที
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {serverKeyConfigured ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
               <Check className="h-3.5 w-3.5" />
@@ -414,14 +414,14 @@ export default function UrlToScriptTab({
 
         {videoTitle && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#22293d] bg-[#0b0e15] px-3.5 py-2 text-xs">
-            <div>
+            <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
               <span className="font-semibold text-white">{videoTitle}</span>
               {videoAuthor && (
                 <span className="ml-2 text-slate-400">by {videoAuthor}</span>
               )}
             </div>
             {transcript && (
-              <span className="font-mono text-[11px] text-emerald-400">
+              <span className="shrink-0 font-mono text-[11px] text-emerald-400">
                 ดึง Transcript แล้ว ({transcript.length.toLocaleString()} chars)
               </span>
             )}
@@ -431,14 +431,14 @@ export default function UrlToScriptTab({
         {fetchWarning && (
           <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{fetchWarning}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{fetchWarning}</span>
           </div>
         )}
 
         {fetchError && (
           <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{fetchError}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{fetchError}</span>
           </div>
         )}
 
@@ -504,13 +504,13 @@ export default function UrlToScriptTab({
           </button>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <span>โทนสคริปต์พูด:</span>
+        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs text-slate-400 sm:flex-row sm:items-center sm:gap-2">
+            <span className="shrink-0">โทนสคริปต์พูด:</span>
             <select
               value={toneStyle}
               onChange={(e) => setToneStyle(e.target.value)}
-              className="rounded-lg border border-[#252c40] bg-[#090b10] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-[#e2c275]"
+              className="w-full min-w-0 max-w-full truncate rounded-lg border border-[#252c40] bg-[#090b10] px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-[#e2c275] sm:max-w-[380px]"
             >
               {TONE_OPTIONS.map((t) => (
                 <option key={t} value={t}>
@@ -523,21 +523,25 @@ export default function UrlToScriptTab({
           <button
             onClick={handleAnalyzeStory}
             disabled={analyzing || !canAnalyze}
-            className="flex items-center gap-2 rounded-xl bg-[#e2c275] px-5 py-2.5 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#e2c275] px-5 py-2.5 text-center text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:text-sm"
           >
             {analyzing ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {analysisMode === "multimodal"
-                  ? "Gemini กำลังดูภาพ + ฟังเสียง + เรียบเรียงเนื้อเรื่อง (~15–30 วิ)..."
-                  : "Gemini กำลังเรียบเรียงเนื้อเรื่อง & แตกไอเดีย..."}
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                <span>
+                  {analysisMode === "multimodal"
+                    ? "กำลังดูภาพ + ฟังเสียง + เรียบเรียง..."
+                    : "กำลังเรียบเรียงเนื้อเรื่อง..."}
+                </span>
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4" />
-                {analysisMode === "multimodal"
-                  ? "วิเคราะห์ภาพ+เสียง & เสนอ 4 ไอเดียตอน"
-                  : "เรียบเรียงเนื้อเรื่อง & เสนอ 4 ไอเดียตอน"}
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span>
+                  {analysisMode === "multimodal"
+                    ? "วิเคราะห์ภาพ+เสียง & เสนอ 4 ไอเดียตอน"
+                    : "เรียบเรียงเนื้อเรื่อง & เสนอ 4 ไอเดียตอน"}
+                </span>
               </>
             )}
           </button>
@@ -546,7 +550,7 @@ export default function UrlToScriptTab({
         {analyzeError && (
           <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{analyzeError}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{analyzeError}</span>
           </div>
         )}
       </div>
@@ -555,11 +559,11 @@ export default function UrlToScriptTab({
       {analysis && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left: Compiled Story + Timeline + New Glossary */}
-          <div className="flex flex-col gap-4 lg:col-span-5">
-            <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+            <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-400 text-xs font-bold text-[#07111d]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-400 text-xs font-bold text-[#07111d]">
                     2
                   </span>
                   <h3 className="text-sm font-semibold text-white">
@@ -568,16 +572,16 @@ export default function UrlToScriptTab({
                 </div>
                 {analysis.modeUsed === "multimodal" && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-[#e2c275]/35 bg-[#e2c275]/10 px-2.5 py-0.5 text-[10px] font-medium text-[#e2c275]">
-                    <Film className="h-3 w-3" />
+                    <Film className="h-3 w-3 shrink-0" />
                     Deep Multimodal (ภาพ+เสียง)
                   </span>
                 )}
               </div>
 
-              <h4 className="mb-2 text-base font-semibold text-[#e2c275]">
+              <h4 className="mb-2 break-words text-base font-semibold text-[#e2c275] [overflow-wrap:anywhere]">
                 {analysis.storyTitle}
               </h4>
-              <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-200 sm:text-sm">
+              <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-200 [overflow-wrap:anywhere] sm:text-sm">
                 {analysis.storySummary}
               </p>
 
@@ -585,24 +589,24 @@ export default function UrlToScriptTab({
               {analysis.timeline?.length > 0 && (
                 <div className="mt-4 border-t border-[#1d2231] pt-3">
                   <h5 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    <BookOpenText className="h-3.5 w-3.5 text-sky-400" />
+                    <BookOpenText className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                     ลำดับเหตุการณ์ / โครงสร้างเรื่อง
                   </h5>
                   <div className="flex flex-col gap-2">
                     {analysis.timeline.map((item, i) => (
                       <div
                         key={i}
-                        className="rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5"
+                        className="min-w-0 rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5"
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-[#e2c275]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-[#e2c275]">
                             {item.time}
                           </span>
-                          <span className="text-xs font-semibold text-white">
+                          <span className="min-w-0 break-words text-xs font-semibold text-white [overflow-wrap:anywhere]">
                             {item.phase}
                           </span>
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                        <p className="mt-1 break-words text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
                           {item.summary}
                         </p>
                       </div>
@@ -616,30 +620,30 @@ export default function UrlToScriptTab({
                 analysis.visualAndAudioHighlights.length > 0 && (
                   <div className="mt-4 border-t border-[#1d2231] pt-3">
                     <h5 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      <Eye className="h-3.5 w-3.5 text-[#e2c275]" />
+                      <Eye className="h-3.5 w-3.5 shrink-0 text-[#e2c275]" />
                       ช็อตภาพ & เสียงเด่นที่ถอดได้ (ใช้ตัดต่อ Cardboard)
                     </h5>
                     <div className="flex flex-col gap-2">
                       {analysis.visualAndAudioHighlights.map((item, i) => (
                         <div
                           key={i}
-                          className="rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5 text-xs"
+                          className="min-w-0 rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5 text-xs"
                         >
-                          <div className="mb-1 flex items-center justify-between gap-2">
-                            <span className="rounded bg-[#e2c275]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#e2c275]">
+                          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="shrink-0 rounded bg-[#e2c275]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#e2c275]">
                               {item.time}
                             </span>
-                            <span className="text-[10px] text-slate-500">
+                            <span className="min-w-0 break-words text-[11px] text-slate-400 [overflow-wrap:anywhere]">
                               {item.whyUseIt}
                             </span>
                           </div>
-                          <p className="text-slate-200">
+                          <p className="break-words text-slate-200 [overflow-wrap:anywhere]">
                             <span className="font-semibold text-sky-300">ภาพ: </span>
                             {item.visual}
                           </p>
-                          <p className="mt-0.5 flex items-start gap-1 text-slate-300">
+                          <p className="mt-1 flex items-start gap-1 text-slate-300">
                             <Volume2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
-                            <span>
+                            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
                               <span className="font-semibold text-emerald-300">เสียง: </span>
                               {item.audioCue}
                             </span>
@@ -659,8 +663,8 @@ export default function UrlToScriptTab({
                   <ul className="flex flex-col gap-1.5 text-xs text-slate-300">
                     {analysis.retentionSecrets.map((sec, i) => (
                       <li key={i} className="flex items-start gap-2">
-                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#e2c275]" />
-                        <span>{sec}</span>
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#e2c275]" />
+                        <span className="min-w-0 break-words [overflow-wrap:anywhere]">{sec}</span>
                       </li>
                     ))}
                   </ul>
@@ -670,9 +674,9 @@ export default function UrlToScriptTab({
 
             {/* Suggested New Glossary Terms */}
             {analysis.suggestedGlossary?.length > 0 && (
-              <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-4">
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <div>
+              <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
                     <h4 className="text-xs font-semibold text-white">
                       พบคำศัพท์เฉพาะใหม่ ({analysis.suggestedGlossary.length} คำ)
                     </h4>
@@ -683,7 +687,7 @@ export default function UrlToScriptTab({
                   <button
                     onClick={handleAddSuggestedGlossary}
                     disabled={glossaryAdded}
-                    className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                    className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                       glossaryAdded
                         ? "bg-emerald-500/15 text-emerald-300"
                         : "bg-[#e2c275]/20 text-[#e2c275] hover:bg-[#e2c275] hover:text-[#0b0d12]"
@@ -706,7 +710,7 @@ export default function UrlToScriptTab({
                   {analysis.suggestedGlossary.map((g) => (
                     <span
                       key={g.source}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#252c40] bg-[#0a0c12] px-2 py-0.5 text-[11px]"
+                      className="inline-flex max-w-full flex-wrap items-center gap-1 break-words rounded-md border border-[#252c40] bg-[#0a0c12] px-2 py-0.5 text-[11px] [overflow-wrap:anywhere]"
                     >
                       <span className="font-mono text-slate-300">{g.source}</span>
                       <span className="text-slate-600">→</span>
@@ -719,14 +723,14 @@ export default function UrlToScriptTab({
           </div>
 
           {/* Right: 4 Episode Ideas -> 1-Click Generate Spoken Script */}
-          <div className="flex flex-col gap-4 lg:col-span-7">
-            <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
+            <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-400 text-xs font-bold text-[#05180f]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-400 text-xs font-bold text-[#05180f]">
                     3
                   </span>
-                  <h3 className="text-sm font-semibold text-white">
+                  <h3 className="break-words text-sm font-semibold text-white">
                     เลือกไอเดียเพื่อสร้างสคริปต์พูด (เข้า Studio พร้อมส่ง ElevenLabs ทันที)
                   </h3>
                 </div>
@@ -735,7 +739,7 @@ export default function UrlToScriptTab({
               {generateError && (
                 <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{generateError}</span>
+                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">{generateError}</span>
                 </div>
               )}
 
@@ -748,10 +752,10 @@ export default function UrlToScriptTab({
                   return (
                     <div
                       key={idea.id || idx}
-                      className="rounded-xl border border-[#222738] bg-[#0a0c12] p-4 transition hover:border-[#343e59]"
+                      className="min-w-0 rounded-xl border border-[#222738] bg-[#0a0c12] p-4 transition hover:border-[#343e59]"
                     >
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
                               idea.format === "short"
@@ -769,20 +773,22 @@ export default function UrlToScriptTab({
                         </div>
                       </div>
 
-                      <h4 className="text-sm font-semibold text-white">
+                      <h4 className="break-words text-sm font-semibold text-white [overflow-wrap:anywhere]">
                         {idea.titleTh}
                       </h4>
-                      <p className="text-xs text-slate-400">{idea.titleEn}</p>
+                      <p className="break-words text-xs text-slate-400 [overflow-wrap:anywhere]">
+                        {idea.titleEn}
+                      </p>
 
-                      <div className="mt-2.5 rounded-lg border border-[#1d2333] bg-[#111521] px-3 py-2 text-xs text-[#f2dba0]">
+                      <div className="mt-2.5 break-words rounded-lg border border-[#1d2333] bg-[#111521] px-3 py-2 text-xs text-[#f2dba0] [overflow-wrap:anywhere]">
                         <span className="font-semibold">Hook: </span>
                         {idea.hookIdeaTh}
                       </div>
 
-                      <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                      <p className="mt-2 break-words text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
                         {idea.angleSummary}
                       </p>
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <p className="mt-1 break-words text-[11px] text-slate-500 [overflow-wrap:anywhere]">
                         ทำไมน่าทำ: {idea.whyItWorks}
                       </p>
 

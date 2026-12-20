@@ -135,7 +135,7 @@ export default function PipelineBoardTab({
           return (
             <div
               key={statusKey}
-              className="flex flex-col rounded-2xl border border-[#1f2433] bg-[#11141d] p-3"
+              className="flex min-w-0 flex-col rounded-2xl border border-[#1f2433] bg-[#11141d] p-3"
             >
               <div className="mb-3 flex items-center justify-between border-b border-[#1d2231] pb-2">
                 <div className="flex items-center gap-2">
@@ -153,11 +153,11 @@ export default function PipelineBoardTab({
                 {colItems.map(({ game, script }) => (
                   <div
                     key={`${game.slug}-${script.id}`}
-                    className="rounded-xl border border-[#222738] bg-[#0a0c12] p-3 transition hover:border-[#343d58]"
+                    className="min-w-0 rounded-xl border border-[#222738] bg-[#0a0c12] p-3 transition hover:border-[#343d58]"
                   >
                     <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                       {scope === "all" && (
-                        <span className="rounded bg-[#e2c275]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#e2c275]">
+                        <span className="max-w-full truncate rounded bg-[#e2c275]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#e2c275]">
                           {game.name}
                         </span>
                       )}
@@ -177,12 +177,12 @@ export default function PipelineBoardTab({
 
                     <button
                       onClick={() => onSelectScript(game.slug, script.id)}
-                      className="text-left text-xs font-medium leading-snug text-slate-100 hover:text-[#e2c275]"
+                      className="w-full break-words text-left text-xs font-medium leading-snug text-slate-100 [overflow-wrap:anywhere] hover:text-[#e2c275]"
                     >
                       {script.title}
                     </button>
 
-                    <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#181c28] pt-2">
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#181c28] pt-2">
                       <button
                         onClick={() => onSelectScript(game.slug, script.id)}
                         className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-white"

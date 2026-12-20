@@ -531,33 +531,76 @@ export default function VoiceStudioApp({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#090b10] text-[#f3f5fa]">
+    <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-[#090b10] text-[#f3f5fa]">
       {/* Top Studio Header */}
       <header className="sticky top-0 z-30 border-b border-[#1d2231] bg-[#090b10]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e2c275]/30 bg-gradient-to-br from-[#e2c275]/20 to-[#e2c275]/5 text-[#e2c275]">
-              <Mic className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-semibold tracking-tight text-white sm:text-base">
-                  {channelConfig.channelName}
-                </h1>
-                <span className="rounded-full border border-[#e2c275]/30 bg-[#e2c275]/10 px-2 py-0.5 text-[10px] font-medium text-[#e2c275]">
-                  Content Factory L1
-                </span>
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-2.5 px-3 py-2.5 sm:px-4 lg:flex-row lg:items-center lg:justify-between lg:px-6 lg:py-3">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#e2c275]/30 bg-gradient-to-br from-[#e2c275]/20 to-[#e2c275]/5 text-[#e2c275] sm:h-9 sm:w-9">
+                <Mic className="h-4 w-4" />
               </div>
-              <p className="hidden text-xs text-slate-400 sm:block">
-                Locked Voice DNA • 4 Reusable Blueprints • Multi-Game Cartridge System
-              </p>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h1 className="truncate text-sm font-semibold tracking-tight text-white sm:text-base">
+                    {channelConfig.channelName}
+                  </h1>
+                  <span className="shrink-0 rounded-full border border-[#e2c275]/30 bg-[#e2c275]/10 px-2 py-0.5 text-[10px] font-medium text-[#e2c275]">
+                    Factory L1
+                  </span>
+                </div>
+                <p className="hidden truncate text-xs text-slate-400 md:block">
+                  Locked Voice DNA • 4 Blueprints • Multi-Game Cartridge
+                </p>
+              </div>
+            </div>
+
+            {/* Game Switcher + Reset visible right side on mobile */}
+            <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+              <div className="flex items-center gap-1 rounded-lg border border-[#222738] bg-[#11141d] px-2 py-1">
+                <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-[#e2c275]" />
+                <select
+                  value={currentProject.slug}
+                  onChange={(e) => {
+                    const nextSlug = e.target.value;
+                    setSelectedGameSlug(nextSlug);
+                    const proj = projects.find((p) => p.slug === nextSlug);
+                    setSelectedScriptId(proj?.scripts[0]?.id ?? "");
+                  }}
+                  className="max-w-[115px] truncate bg-transparent text-xs font-medium text-white outline-none sm:max-w-[160px]"
+                >
+                  {projects.map((p) => (
+                    <option
+                      key={p.slug}
+                      value={p.slug}
+                      className="bg-[#11141d] text-white"
+                    >
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => setShowNewGameForm((v) => !v)}
+                  title="Add New Game"
+                  className="rounded p-0.5 text-slate-400 hover:bg-white/10 hover:text-[#e2c275]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <button
+                onClick={handleResetToRepoDefaults}
+                title="Reset local edits"
+                className="rounded-lg border border-[#222738] bg-[#11141d] p-1.5 text-slate-400 hover:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
             </div>
           </div>
 
-          {/* Game Switcher + Main Tabs */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-lg border border-[#222738] bg-[#11141d] px-2.5 py-1.5">
-              <Gamepad2 className="h-4 w-4 text-[#e2c275]" />
+          {/* Desktop Game Switcher + Horizontally Scrollable Mobile Tabs */}
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="hidden shrink-0 items-center gap-1.5 rounded-lg border border-[#222738] bg-[#11141d] px-2.5 py-1.5 lg:flex">
+              <Gamepad2 className="h-4 w-4 shrink-0 text-[#e2c275]" />
               <select
                 value={currentProject.slug}
                 onChange={(e) => {
@@ -566,7 +609,7 @@ export default function VoiceStudioApp({
                   const proj = projects.find((p) => p.slug === nextSlug);
                   setSelectedScriptId(proj?.scripts[0]?.id ?? "");
                 }}
-                className="bg-transparent text-xs font-medium text-white outline-none sm:text-sm"
+                className="max-w-[180px] truncate bg-transparent text-xs font-medium text-white outline-none sm:text-sm"
               >
                 {projects.map((p) => (
                   <option
@@ -587,10 +630,10 @@ export default function VoiceStudioApp({
               </button>
             </div>
 
-            <nav className="flex flex-wrap items-center rounded-lg border border-[#222738] bg-[#11141d] p-1">
+            <nav className="no-scrollbar flex max-w-full flex-1 items-center gap-1 overflow-x-auto rounded-lg border border-[#222738] bg-[#11141d] p-1 lg:flex-initial">
               <button
                 onClick={() => setActiveTab("url")}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                   activeTab === "url"
                     ? "bg-[#e2c275] text-[#0b0d12]"
                     : "text-slate-300 hover:text-white"
@@ -601,7 +644,7 @@ export default function VoiceStudioApp({
               </button>
               <button
                 onClick={() => setActiveTab("studio")}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                   activeTab === "studio"
                     ? "bg-[#e2c275] text-[#0b0d12]"
                     : "text-slate-300 hover:text-white"
@@ -612,7 +655,7 @@ export default function VoiceStudioApp({
               </button>
               <button
                 onClick={() => setActiveTab("pipeline")}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                   activeTab === "pipeline"
                     ? "bg-[#e2c275] text-[#0b0d12]"
                     : "text-slate-300 hover:text-white"
@@ -623,7 +666,7 @@ export default function VoiceStudioApp({
               </button>
               <button
                 onClick={() => setActiveTab("glossary")}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                   activeTab === "glossary"
                     ? "bg-[#e2c275] text-[#0b0d12]"
                     : "text-slate-300 hover:text-white"
@@ -634,7 +677,7 @@ export default function VoiceStudioApp({
               </button>
               <button
                 onClick={() => setActiveTab("facts")}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                   activeTab === "facts"
                     ? "bg-[#e2c275] text-[#0b0d12]"
                     : "text-slate-300 hover:text-white"
@@ -645,7 +688,7 @@ export default function VoiceStudioApp({
               </button>
               <button
                 onClick={() => setActiveTab("settings")}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                   activeTab === "settings"
                     ? "bg-[#e2c275] text-[#0b0d12]"
                     : "text-slate-300 hover:text-white"
@@ -659,7 +702,7 @@ export default function VoiceStudioApp({
             <button
               onClick={handleResetToRepoDefaults}
               title="Reset local edits back to GitHub defaults"
-              className="flex items-center gap-1 rounded-lg border border-[#222738] bg-[#11141d] px-2.5 py-2 text-xs text-slate-400 transition hover:border-slate-600 hover:text-white"
+              className="hidden shrink-0 items-center gap-1 rounded-lg border border-[#222738] bg-[#11141d] px-2.5 py-2 text-xs text-slate-400 transition hover:border-slate-600 hover:text-white lg:flex"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -748,8 +791,8 @@ export default function VoiceStudioApp({
         {activeTab === "studio" && (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             {/* LEFT: Script Library */}
-            <aside className="flex flex-col gap-3 lg:col-span-3">
-              <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-3.5">
+            <aside className="flex min-w-0 flex-col gap-3 lg:col-span-3">
+              <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-3.5">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <div>
                     <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -880,7 +923,7 @@ export default function VoiceStudioApp({
                             </button>
                           )}
                         </div>
-                        <p className="line-clamp-2 text-xs font-medium leading-snug text-slate-100">
+                        <p className="line-clamp-2 break-words text-xs font-medium leading-snug text-slate-100 [overflow-wrap:anywhere]">
                           {script.title}
                         </p>
                         <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
@@ -902,11 +945,11 @@ export default function VoiceStudioApp({
             </aside>
 
             {/* CENTER: Interactive Script Beat Editor */}
-            <section className="flex flex-col gap-4 lg:col-span-5">
+            <section className="flex min-w-0 flex-col gap-4 lg:col-span-5">
               {currentScript ? (
                 <>
                   {/* Script Header Metadata Card */}
-                  <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-4">
+                  <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <select
@@ -987,23 +1030,23 @@ export default function VoiceStudioApp({
                       className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-base font-semibold text-white outline-none transition focus:border-[#283045] focus:bg-[#090b10]"
                     />
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 px-1 text-[11px] text-slate-400">
-                      <span className="inline-flex items-center gap-1 text-[#e2c275]">
-                        <Lock className="h-3 w-3" />
-                        {lockedVoiceSummary}
+                      <span className="inline-flex items-start gap-1 break-words text-[#e2c275] [overflow-wrap:anywhere]">
+                        <Lock className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span>{lockedVoiceSummary}</span>
                       </span>
                     </div>
                   </div>
 
                   {/* Beats Editor */}
-                  <div className="flex flex-col gap-3">
+                  <div className="flex min-w-0 flex-col gap-3">
                     {currentScript.beats.map((beat, idx) => {
                       const convertedBeat = ttsResult?.beats[idx];
                       return (
                         <div
                           key={beat.id}
-                          className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 transition focus-within:border-[#e2c275]/40"
+                          className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-3.5 transition focus-within:border-[#e2c275]/40 sm:p-4"
                         >
-                          <div className="mb-2.5 flex items-center justify-between gap-2">
+                          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                             <input
                               type="text"
                               value={beat.heading}
@@ -1014,9 +1057,9 @@ export default function VoiceStudioApp({
                                   e.target.value
                                 )
                               }
-                              className="flex-1 bg-transparent text-xs font-semibold uppercase tracking-wide text-[#e2c275] outline-none"
+                              className="min-w-[140px] flex-1 bg-transparent text-xs font-semibold uppercase tracking-wide text-[#e2c275] outline-none"
                             />
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex shrink-0 items-center gap-1.5">
                               {convertedBeat && (
                                 <span className="text-[11px] text-slate-500">
                                   {convertedBeat.stats.chars} ch •{" "}
@@ -1120,46 +1163,46 @@ export default function VoiceStudioApp({
             </section>
 
             {/* RIGHT: Live ElevenLabs & Cardboard Export Panel */}
-            <aside className="lg:col-span-4">
+            <aside className="min-w-0 lg:col-span-4">
               {currentScript && ttsResult && (
-                <div className="sticky top-[74px] flex flex-col gap-3 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4">
+                <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 lg:sticky lg:top-[74px]">
                   {/* Live Stats Strip */}
                   <div className="grid grid-cols-3 gap-2">
-                    <div className="rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5">
+                    <div className="min-w-0 rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2 sm:p-2.5">
                       <div className="flex items-center gap-1 text-[10px] font-medium uppercase text-slate-400">
-                        <Sparkles className="h-3 w-3 text-[#e2c275]" />
-                        Credits
+                        <Sparkles className="h-3 w-3 shrink-0 text-[#e2c275]" />
+                        <span className="truncate">Credits</span>
                       </div>
-                      <div className="mt-1 font-mono text-base font-bold text-white">
+                      <div className="mt-1 truncate font-mono text-sm font-bold text-white sm:text-base">
                         {ttsResult.stats.chars.toLocaleString()}
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="truncate text-[10px] text-slate-500">
                         characters
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5">
+                    <div className="min-w-0 rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2 sm:p-2.5">
                       <div className="flex items-center gap-1 text-[10px] font-medium uppercase text-slate-400">
-                        <Clock className="h-3 w-3 text-sky-400" />
-                        Duration
+                        <Clock className="h-3 w-3 shrink-0 text-sky-400" />
+                        <span className="truncate">Duration</span>
                       </div>
-                      <div className="mt-1 font-mono text-base font-bold text-white">
+                      <div className="mt-1 truncate font-mono text-sm font-bold text-white sm:text-base">
                         {ttsResult.stats.formattedRange}
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="truncate text-[10px] text-slate-500">
                         {currentScript.lang === "th"
                           ? "TH guide pace"
                           : `${ttsResult.stats.words} words`}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5">
+                    <div className="min-w-0 rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2 sm:p-2.5">
                       <div className="flex items-center gap-1 text-[10px] font-medium uppercase text-slate-400">
-                        <Volume2 className="h-3 w-3 text-emerald-400" />
-                        Glossary
+                        <Volume2 className="h-3 w-3 shrink-0 text-emerald-400" />
+                        <span className="truncate">Glossary</span>
                       </div>
-                      <div className="mt-1 font-mono text-base font-bold text-white">
+                      <div className="mt-1 truncate font-mono text-sm font-bold text-white sm:text-base">
                         {ttsResult.appliedTerms.length}
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="truncate text-[10px] text-slate-500">
                         terms mapped
                       </div>
                     </div>
@@ -1168,23 +1211,23 @@ export default function VoiceStudioApp({
                   {/* Guardrail Status Pill */}
                   {guardrailCheck && (
                     <div
-                      className={`flex items-center justify-between rounded-xl border px-3 py-2 text-[11px] font-medium ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px] font-medium ${
                         guardrailCheck.over
                           ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
                           : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                       }`}
                     >
-                      <span className="flex items-center gap-1.5">
+                      <span className="flex min-w-0 items-center gap-1.5 break-words">
                         {guardrailCheck.over ? (
-                          <AlertTriangle className="h-3.5 w-3.5" />
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                         ) : (
-                          <Check className="h-3.5 w-3.5" />
+                          <Check className="h-3.5 w-3.5 shrink-0" />
                         )}
-                        {guardrailCheck.label}
+                        <span>{guardrailCheck.label}</span>
                       </span>
                       <button
                         onClick={() => setActiveTab("settings")}
-                        className="underline opacity-75 hover:opacity-100"
+                        className="shrink-0 underline opacity-75 hover:opacity-100"
                       >
                         Lock Rules
                       </button>
@@ -1192,11 +1235,11 @@ export default function VoiceStudioApp({
                   )}
 
                   {/* Output Mode Tabs */}
-                  <div className="flex items-center justify-between gap-2 border-b border-[#1d2231] pb-2.5">
-                    <div className="flex items-center gap-1 rounded-lg bg-[#090b10] p-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d2231] pb-2.5">
+                    <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-[#090b10] p-1">
                       <button
                         onClick={() => setOutputTab("full")}
-                        className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                        className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
                           outputTab === "full"
                             ? "bg-[#1e2436] text-white"
                             : "text-slate-400 hover:text-slate-200"
@@ -1206,7 +1249,7 @@ export default function VoiceStudioApp({
                       </button>
                       <button
                         onClick={() => setOutputTab("beats")}
-                        className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                        className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
                           outputTab === "beats"
                             ? "bg-[#1e2436] text-white"
                             : "text-slate-400 hover:text-slate-200"
@@ -1216,7 +1259,7 @@ export default function VoiceStudioApp({
                       </button>
                       <button
                         onClick={() => setOutputTab("cardboard")}
-                        className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                        className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
                           outputTab === "cardboard"
                             ? "bg-[#1e2436] text-white"
                             : "text-slate-400 hover:text-slate-200"
@@ -1228,7 +1271,7 @@ export default function VoiceStudioApp({
                     </div>
 
                     {outputTab !== "cardboard" && (
-                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-400">
+                      <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-slate-400">
                         <input
                           type="checkbox"
                           checked={keepV3Tags}
@@ -1248,17 +1291,17 @@ export default function VoiceStudioApp({
                           onClick={() =>
                             handleCopy(ttsResult.fullText, "full-tts")
                           }
-                          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2c275] px-4 py-2.5 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] active:scale-[0.99]"
+                          className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2c275] px-3 py-2.5 text-center text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] active:scale-[0.99] sm:px-4 sm:text-sm"
                         >
                           {copiedKey === "full-tts" ? (
                             <>
-                              <Check className="h-4 w-4" />
-                              Copied! กด Ctrl+V ใน ElevenLabs ได้เลย
+                              <Check className="h-4 w-4 shrink-0" />
+                              <span className="truncate">Copied! กด Ctrl+V ใน ElevenLabs</span>
                             </>
                           ) : (
                             <>
-                              <Copy className="h-4 w-4" />
-                              1-Click Copy for ElevenLabs
+                              <Copy className="h-4 w-4 shrink-0" />
+                              <span className="truncate">1-Click Copy for ElevenLabs</span>
                             </>
                           )}
                         </button>
@@ -1270,13 +1313,13 @@ export default function VoiceStudioApp({
                             )
                           }
                           title="Download .txt"
-                          className="rounded-xl border border-[#283045] bg-[#171b26] p-2.5 text-slate-300 transition hover:border-slate-500 hover:text-white"
+                          className="shrink-0 rounded-xl border border-[#283045] bg-[#171b26] p-2.5 text-slate-300 transition hover:border-slate-500 hover:text-white"
                         >
                           <Download className="h-4 w-4" />
                         </button>
                       </div>
 
-                      <div className="max-h-[34vh] overflow-y-auto whitespace-pre-wrap rounded-xl border border-[#222738] bg-[#090b10] p-3.5 text-sm leading-relaxed text-slate-100">
+                      <div className="max-h-[34vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-xl border border-[#222738] bg-[#090b10] p-3.5 text-sm leading-relaxed text-slate-100 [overflow-wrap:anywhere]">
                         {ttsResult.fullText || (
                           <span className="text-slate-500">
                             เริ่มพิมพ์บทพูดด้านซ้ายเพื่อดูข้อความพร้อมวางบน ElevenLabs
@@ -1285,7 +1328,7 @@ export default function VoiceStudioApp({
                       </div>
 
                       {ttsResult.appliedTerms.length > 0 && (
-                        <div>
+                        <div className="min-w-0">
                           <p className="mb-1.5 text-[11px] font-medium text-slate-400">
                             คำทับศัพท์ที่แปลงอัตโนมัติตาม Glossary (
                             {ttsResult.appliedTerms.length}):
@@ -1294,7 +1337,7 @@ export default function VoiceStudioApp({
                             {ttsResult.appliedTerms.map((item) => (
                               <span
                                 key={item.source}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#252c40] bg-[#0c0f17] px-2 py-0.5 text-[11px]"
+                                className="inline-flex max-w-full flex-wrap items-center gap-1 break-words rounded-md border border-[#252c40] bg-[#0c0f17] px-2 py-0.5 text-[11px] [overflow-wrap:anywhere]"
                               >
                                 <span className="text-slate-400">
                                   {item.source}
@@ -1324,17 +1367,17 @@ export default function VoiceStudioApp({
                       {ttsResult.beats.map((b) => (
                         <div
                           key={b.id}
-                          className="rounded-xl border border-[#222738] bg-[#090b10] p-3"
+                          className="min-w-0 rounded-xl border border-[#222738] bg-[#090b10] p-3"
                         >
-                          <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-semibold text-[#e2c275]">
+                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                            <span className="min-w-0 break-words text-[11px] font-semibold text-[#e2c275]">
                               {b.heading}
                             </span>
                             <button
                               onClick={() =>
                                 handleCopy(b.text, `panel-${b.id}`)
                               }
-                              className="flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-medium text-white transition hover:bg-[#e2c275] hover:text-[#0b0d12]"
+                              className="flex shrink-0 items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-medium text-white transition hover:bg-[#e2c275] hover:text-[#0b0d12]"
                             >
                               {copiedKey === `panel-${b.id}` ? (
                                 <>
@@ -1349,7 +1392,7 @@ export default function VoiceStudioApp({
                               )}
                             </button>
                           </div>
-                          <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-200">
+                          <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-200 [overflow-wrap:anywhere]">
                             {b.text}
                           </p>
                         </div>
@@ -1363,21 +1406,21 @@ export default function VoiceStudioApp({
                         onClick={() =>
                           handleCopy(cardboardPrompt, "cardboard-prompt")
                         }
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-[#06111d] transition hover:bg-sky-400"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-center text-xs font-semibold text-[#06111d] transition hover:bg-sky-400 sm:text-sm"
                       >
                         {copiedKey === "cardboard-prompt" ? (
                           <>
-                            <Check className="h-4 w-4" />
-                            Copied! วางในแชท Cardboard AI ได้เลย
+                            <Check className="h-4 w-4 shrink-0" />
+                            <span>Copied! วางในแชท Cardboard AI ได้เลย</span>
                           </>
                         ) : (
                           <>
-                            <Copy className="h-4 w-4" />
-                            1-Click Copy Cardboard AI Edit Prompt
+                            <Copy className="h-4 w-4 shrink-0" />
+                            <span>1-Click Copy Cardboard AI Edit Prompt</span>
                           </>
                         )}
                       </button>
-                      <pre className="max-h-[44vh] overflow-y-auto whitespace-pre-wrap rounded-xl border border-[#222738] bg-[#090b10] p-3.5 font-mono text-xs leading-relaxed text-slate-200">
+                      <pre className="max-h-[44vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-xl border border-[#222738] bg-[#090b10] p-3.5 font-mono text-xs leading-relaxed text-slate-200 [overflow-wrap:anywhere]">
                         {cardboardPrompt}
                       </pre>
                     </>
@@ -1483,8 +1526,8 @@ export default function VoiceStudioApp({
               />
             </div>
 
-            <div className="max-h-[55vh] overflow-y-auto rounded-xl border border-[#222738]">
-              <table className="w-full text-left text-xs">
+            <div className="max-h-[55vh] overflow-auto rounded-xl border border-[#222738]">
+              <table className="w-full min-w-[540px] text-left text-xs">
                 <thead className="sticky top-0 bg-[#171b26] text-[11px] uppercase text-slate-400">
                   <tr>
                     <th className="px-3 py-2.5">Source Term</th>
@@ -1595,10 +1638,10 @@ export default function VoiceStudioApp({
 
       {/* Blueprint Creator Modal */}
       {showBlueprintModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4">
           <form
             onSubmit={handleCreateFromBlueprint}
-            className="w-full max-w-xl rounded-2xl border border-[#283045] bg-[#11141d] p-5 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#283045] bg-[#11141d] p-4 shadow-2xl sm:p-5"
           >
             <div className="mb-4 flex items-center justify-between">
               <div>

@@ -97,18 +97,18 @@ export default function ChannelSettingsTab({
   }
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5">
       {/* Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] p-5">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e2c275]/15 text-[#e2c275]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] p-4 sm:p-5">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e2c275]/15 text-[#e2c275]">
             <Lock className="h-5 w-5" />
           </div>
-          <div>
-            <h2 className="text-base font-semibold text-white">
+          <div className="min-w-0">
+            <h2 className="break-words text-base font-semibold text-white">
               Locked Channel DNA & Studio Backup
             </h2>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="mt-0.5 break-words text-xs text-slate-400">
               ตัวแปรทั้งหมดในหน้านี้จะถูกล็อกเป็นมาตรฐานกลาง ใช้ร่วมกันทุกเกม (เปลี่ยนเกมไม่ต้องตั้งค่าใหม่)
             </p>
           </div>
@@ -166,14 +166,14 @@ export default function ChannelSettingsTab({
 
         {importStatus && (
           <div
-            className={`mt-3 flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${
+            className={`mt-3 flex items-start gap-2 break-words rounded-lg px-3 py-2 text-xs [overflow-wrap:anywhere] ${
               importStatus.type === "ok"
                 ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                 : "border border-rose-500/30 bg-rose-500/10 text-rose-300"
             }`}
           >
-            {importStatus.type === "ok" && <Check className="h-4 w-4" />}
-            {importStatus.msg}
+            {importStatus.type === "ok" && <Check className="mt-0.5 h-4 w-4 shrink-0" />}
+            <span>{importStatus.msg}</span>
           </div>
         )}
       </div>
