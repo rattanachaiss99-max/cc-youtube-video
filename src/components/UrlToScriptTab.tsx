@@ -26,6 +26,7 @@ import type {
   AnalysisMode,
   StoryAnalysisResponse,
 } from "@/app/api/analyze-story/route";
+import type { RefineFactsResponse } from "@/app/api/refine-facts/route";
 import { formatVoicePreset } from "@/lib/blueprints";
 import type {
   BlueprintId,
@@ -55,6 +56,7 @@ interface Props {
   project: GameProject;
   channelConfig: ChannelConfig;
   onAddGlossaryTerms: (terms: GlossaryTerm[]) => void;
+  onUpdateFacts: (nextFacts: string, newGlossaryTerms?: GlossaryTerm[]) => void;
   onScriptGenerated: (script: GameScript) => void;
   onNavigate: (target: "glossary" | "facts" | "settings") => void;
 }
@@ -69,6 +71,7 @@ export default function UrlToScriptTab({
   project,
   channelConfig,
   onAddGlossaryTerms,
+  onUpdateFacts,
   onScriptGenerated,
   onNavigate,
 }: Props) {
@@ -95,6 +98,13 @@ export default function UrlToScriptTab({
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<StoryAnalysisResponse | null>(null);
   const [glossaryAdded, setGlossaryAdded] = useState(false);
+
+  // Auto-learn: merge analyzed story into game facts
+  const [mergingFacts, setMergingFacts] = useState(false);
+  const [factsProposal, setFactsProposal] =
+    useState<RefineFactsResponse | null>(null);
+  const [factsMergedDone, setFactsMergedDone] = useState(false);
+  const [factsMergeError, setFactsMergeError] = useState<string | null>(null);
 
   // Step 3: Script generation per idea
   const [toneStyle, setToneStyle] = useState(TONE_OPTIONS[0]);
@@ -210,6 +220,9 @@ export default function UrlToScriptTab({
     setAnalysis(null);
     setGeneratedIdeaKeys([]);
     setGlossaryAdded(false);
+    setFactsProposal(null);
+    setFactsMergedDone(false);
+    setFactsMergeError(null);
     setFetchWarning(null);
     setFetchError(null);
     setAnalyzeError(null);
@@ -319,6 +332,9 @@ export default function UrlToScriptTab({
       }
       setAnalysis(data.analysis);
       setGeneratedIdeaKeys([]);
+      setFactsProposal(null);
+      setFactsMergedDone(false);
+      setFactsMergeError(null);
     } catch (err) {
       setAnalyzeError(
         err instanceof Error ? err.message : "เรียบเรียงเนื้อเรื่องไม่สำเร็จ"
@@ -426,6 +442,57 @@ export default function UrlToScriptTab({
     if (!analysis?.suggestedGlossary?.length) return;
     onAddGlossaryTerms(analysis.suggestedGlossary);
     setGlossaryAdded(true);
+  }
+
+  async function handleMergeStoryIntoFacts() {
+    if (!analysis) return;
+    setMergingFacts(true);
+    setFactsMergeError(null);
+    setFactsProposal(null);
+
+    try {
+      const timelineText = analysis.timeline
+        .map((t) => `[${t.time}] ${t.phase}: ${t.summary}`)
+        .join("\n");
+      const visualText = (analysis.visualAndAudioHighlights ?? [])
+        .map((v) => `[${v.time}] ${v.visual} (${v.audioCue})`)
+        .join("\n");
+
+      const storyContext = `Reference Video: ${videoTitle || urlInput}\nTitle: ${
+        analysis.storyTitle
+      }\n\nSummary:\n${analysis.storySummary}\n\nTimeline:\n${timelineText}\n\nVisual/Audio Notes:\n${visualText}`;
+
+      const res = await fetch("/api/refine-facts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "story_merge",
+          gameName: project.name,
+          existingFacts: project.factsMarkdown,
+          existingGlossaryTerms: project.glossary.map((g) => g.source),
+          storyContext,
+          apiKey: serverKeyConfigured
+            ? undefined
+            : clientApiKey.trim() || undefined,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        result?: RefineFactsResponse;
+      };
+      if (!res.ok || data.error || !data.result) {
+        throw new Error(data.error || "ผสานข้อมูลเข้า Facts ไม่สำเร็จ");
+      }
+      setFactsProposal(data.result);
+    } catch (err) {
+      setFactsMergeError(
+        err instanceof Error ? err.message : "ผสานข้อมูลเข้า Facts ไม่สำเร็จ"
+      );
+    } finally {
+      setMergingFacts(false);
+    }
   }
 
   return (
@@ -734,13 +801,89 @@ export default function UrlToScriptTab({
                     เนื้อเรื่องที่เรียบเรียงแล้ว
                   </h3>
                 </div>
-                {analysis.modeUsed === "multimodal" && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#e2c275]/35 bg-[#e2c275]/10 px-2.5 py-0.5 text-[10px] font-medium text-[#e2c275]">
-                    <Film className="h-3 w-3 shrink-0" />
-                    Deep Multimodal (ภาพ+เสียง)
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {analysis.modeUsed === "multimodal" && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#e2c275]/35 bg-[#e2c275]/10 px-2.5 py-0.5 text-[10px] font-medium text-[#e2c275]">
+                      <Film className="h-3 w-3 shrink-0" />
+                      Deep Multimodal
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    disabled={mergingFacts || factsMergedDone}
+                    onClick={handleMergeStoryIntoFacts}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      factsMergedDone
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : "border border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
+                    }`}
+                    title="ให้ AI ขัดเกลาและเติมข้อเท็จจริงใหม่จากคลิปนี้เข้า Facts ของเกม"
+                  >
+                    {mergingFacts ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        กำลังขัดเกลา...
+                      </>
+                    ) : factsMergedDone ? (
+                      <>
+                        <Check className="h-3 w-3" />
+                        อัปเดต Facts แล้ว
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-3 w-3" />
+                        เติมเข้า Facts
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
+
+              {factsMergeError && (
+                <div className="mb-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300 break-words">
+                  {factsMergeError}
+                </div>
+              )}
+
+              {factsProposal && (
+                <div className="mb-3 rounded-xl border border-emerald-500/35 bg-[#0a0f14] p-3 text-xs">
+                  <p className="mb-1.5 font-semibold text-emerald-300">
+                    สรุปสิ่งที่จะอัปเดตเข้า Facts ({project.name}):
+                  </p>
+                  <ul className="mb-2.5 flex flex-col gap-1 text-[11px] text-slate-200">
+                    {factsProposal.changeSummary.map((c, idx) => (
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                        <span className="break-words [overflow-wrap:anywhere]">{c}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onUpdateFacts(
+                          factsProposal.updatedFactsMarkdown,
+                          factsProposal.suggestedGlossary
+                        );
+                        setFactsProposal(null);
+                        setFactsMergedDone(true);
+                      }}
+                      className="flex items-center gap-1 rounded-lg bg-emerald-400 px-3 py-1.5 text-[11px] font-semibold text-[#04170e] hover:bg-emerald-300"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      ยืนยันบันทึกเข้า Facts
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFactsProposal(null)}
+                      className="rounded-lg border border-[#2a3147] px-2.5 py-1.5 text-[11px] text-slate-300 hover:text-white"
+                    >
+                      ยกเลิก
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <h4 className="mb-2 break-words text-base font-semibold text-[#e2c275] [overflow-wrap:anywhere]">
                 {analysis.storyTitle}

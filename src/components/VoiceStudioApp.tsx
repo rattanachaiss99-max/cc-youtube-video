@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import AudioTagPicker from "@/components/AudioTagPicker";
 import ChannelSettingsTab from "@/components/ChannelSettingsTab";
+import GameFactsPanel from "@/components/GameFactsPanel";
 import UrlToScriptTab from "@/components/UrlToScriptTab";
 import {
   SCRIPT_BLUEPRINTS,
@@ -894,6 +895,27 @@ export default function VoiceStudioApp({
                 return {
                   ...proj,
                   glossary: [...toAdd, ...proj.glossary],
+                };
+              });
+            }}
+            onUpdateFacts={(nextFacts, newTerms) => {
+              updateCurrentProject((proj) => {
+                let nextGlossary = proj.glossary;
+                if (newTerms && newTerms.length > 0) {
+                  const existingSet = new Set(
+                    proj.glossary.map((g) => g.source.toLowerCase())
+                  );
+                  const toAdd = newTerms.filter(
+                    (t) =>
+                      t.source?.trim() &&
+                      !existingSet.has(t.source.trim().toLowerCase())
+                  );
+                  nextGlossary = [...toAdd, ...proj.glossary];
+                }
+                return {
+                  ...proj,
+                  factsMarkdown: nextFacts,
+                  glossary: nextGlossary,
                 };
               });
             }}
@@ -1864,27 +1886,37 @@ export default function VoiceStudioApp({
             )}
 
             {knowledgeSubTab === "facts" && (
-              <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5">
-                <div className="mb-3">
-                  <h3 className="text-sm font-semibold text-white">
-                    ข้อมูลจริงของเกม (Game Facts & Lore)
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Gemini จะอ่านข้อมูลในช่องนี้ทุกครั้งที่วิเคราะห์ลิงก์และเขียนสคริปต์ในขั้น 1 เพื่อให้เนื้อหาแม่นยำตามแพตช์ล่าสุด
-                  </p>
-                </div>
-                <textarea
-                  rows={22}
-                  value={currentProject.factsMarkdown}
-                  onChange={(e) =>
-                    updateCurrentProject((p) => ({
-                      ...p,
-                      factsMarkdown: e.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-[#222738] bg-[#090b10] p-4 font-mono text-xs leading-relaxed text-slate-200 outline-none focus:border-[#e2c275]/60"
-                />
-              </div>
+              <GameFactsPanel
+                project={currentProject}
+                onSaveFacts={(nextFacts, newTerms) => {
+                  updateCurrentProject((proj) => {
+                    let nextGlossary = proj.glossary;
+                    if (newTerms && newTerms.length > 0) {
+                      const existingSet = new Set(
+                        proj.glossary.map((g) => g.source.toLowerCase())
+                      );
+                      const toAdd = newTerms.filter(
+                        (t) =>
+                          t.source?.trim() &&
+                          !existingSet.has(t.source.trim().toLowerCase())
+                      );
+                      nextGlossary = [...toAdd, ...proj.glossary];
+                    }
+                    return {
+                      ...proj,
+                      factsMarkdown: nextFacts,
+                      glossary: nextGlossary,
+                    };
+                  });
+                }}
+                onExportFacts={() =>
+                  downloadTextFile(
+                    `${currentProject.slug}_facts.md`,
+                    currentProject.factsMarkdown,
+                    "text/markdown;charset=utf-8"
+                  )
+                }
+              />
             )}
           </div>
         )}

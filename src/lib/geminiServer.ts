@@ -107,3 +107,92 @@ export async function callGeminiJson<T>({
 
   return JSON.parse(cleaned) as T;
 }
+
+export interface GroundedSearchResult {
+  text: string;
+  sources: Array<{ title: string; uri: string }>;
+}
+
+export async function callGeminiWithGoogleSearch(params: {
+  apiKey?: string;
+  model?: string;
+  systemInstruction: string;
+  userPrompt: string;
+}): Promise<GroundedSearchResult> {
+  const resolvedKey = resolveGeminiApiKey(params.apiKey);
+  if (!resolvedKey) {
+    throw new Error(
+      "ยังไม่ได้ตั้งค่า GEMINI_API_KEY (กรุณาเพิ่ม GEMINI_API_KEY ใน Vercel Environment Variables หรือใส่ชั่วคราวในช่อง API Key)"
+    );
+  }
+
+  const model =
+    params.model || process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent?key=${encodeURIComponent(resolvedKey)}`;
+
+  // Note: Gemini REST API does not allow responseMimeType: "application/json" alongside google_search tool.
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      system_instruction: {
+        parts: [{ text: params.systemInstruction }],
+      },
+      contents: [
+        {
+          role: "user",
+          parts: [{ text: params.userPrompt }],
+        },
+      ],
+      tools: [{ google_search: {} }],
+      generationConfig: {
+        temperature: 0.3,
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    let errDetail = `HTTP ${res.status}`;
+    try {
+      const errJson = (await res.json()) as { error?: { message?: string } };
+      if (errJson?.error?.message) errDetail = errJson.error.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(`Gemini Search error: ${errDetail}`);
+  }
+
+  const data = (await res.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+      groundingMetadata?: {
+        groundingChunks?: Array<{
+          web?: { uri?: string; title?: string };
+        }>;
+      };
+    }>;
+  };
+
+  const cand = data.candidates?.[0];
+  const text =
+    cand?.content?.parts
+      ?.map((p) => p.text ?? "")
+      .join("")
+      .trim() ?? "";
+
+  const seen = new Set<string>();
+  const sources: Array<{ title: string; uri: string }> = [];
+  for (const chunk of cand?.groundingMetadata?.groundingChunks ?? []) {
+    const uri = chunk.web?.uri?.trim();
+    if (!uri || seen.has(uri)) continue;
+    seen.add(uri);
+    sources.push({
+      title: chunk.web?.title?.trim() || uri,
+      uri,
+    });
+  }
+
+  return { text, sources };
+}
