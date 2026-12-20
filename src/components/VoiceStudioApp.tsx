@@ -12,7 +12,6 @@ import {
   Download,
   FileText,
   Gamepad2,
-  KanbanSquare,
   Languages,
   Lock,
   Mic,
@@ -31,10 +30,6 @@ import {
 } from "lucide-react";
 import AudioTagPicker from "@/components/AudioTagPicker";
 import ChannelSettingsTab from "@/components/ChannelSettingsTab";
-import PipelineBoardTab, {
-  STATUS_META,
-  STATUS_ORDER,
-} from "@/components/PipelineBoardTab";
 import UrlToScriptTab from "@/components/UrlToScriptTab";
 import {
   SCRIPT_BLUEPRINTS,
@@ -51,7 +46,6 @@ import type {
   GameProject,
   GameScript,
   GlossaryTerm,
-  ProductionStatus,
   ScriptBeat,
   ScriptFormat,
   ScriptLang,
@@ -62,7 +56,7 @@ const PROJECTS_STORAGE_KEY = "game_voice_studio_state_v2";
 const CONFIG_STORAGE_KEY = "game_voice_studio_channel_config_v1";
 const UI_PREFS_STORAGE_KEY = "game_voice_studio_ui_prefs_v1";
 
-type ActiveTab = "url" | "studio" | "pipeline" | "knowledge" | "settings";
+type ActiveTab = "url" | "studio" | "knowledge" | "settings";
 type KnowledgeSubTab = "glossary" | "facts";
 type OutputSubTab = "full" | "beats" | "cardboard";
 
@@ -106,9 +100,6 @@ export default function VoiceStudioApp({
 
   const [langFilter, setLangFilter] = useState<"all" | ScriptLang>("all");
   const [formatFilter, setFormatFilter] = useState<"all" | ScriptFormat>("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | ProductionStatus>(
-    "all"
-  );
   const [selectedScriptId, setSelectedScriptId] = useState<string>("");
   const [showLibrary, setShowLibrary] = useState(true);
   const [showSampleScripts, setShowSampleScripts] = useState(false);
@@ -247,11 +238,9 @@ export default function VoiceStudioApp({
     return visibleScriptsForGame.filter((s) => {
       if (langFilter !== "all" && s.lang !== langFilter) return false;
       if (formatFilter !== "all" && s.format !== formatFilter) return false;
-      if (statusFilter !== "all" && (s.status ?? "scripting") !== statusFilter)
-        return false;
       return true;
     });
-  }, [visibleScriptsForGame, langFilter, formatFilter, statusFilter]);
+  }, [visibleScriptsForGame, langFilter, formatFilter]);
 
   const currentScript = useMemo(() => {
     if (!currentProject) return null;
@@ -263,14 +252,6 @@ export default function VoiceStudioApp({
       null
     );
   }, [currentProject, visibleScriptsForGame, selectedScriptId, filteredScripts]);
-
-  const pipelineProjects = useMemo(() => {
-    if (showSampleScripts) return projects;
-    return projects.map((p) => ({
-      ...p,
-      scripts: p.scripts.filter((s) => Boolean(s.isCustom)),
-    }));
-  }, [projects, showSampleScripts]);
 
   const ttsResult = useMemo(() => {
     if (!currentScript || !currentProject) return null;
@@ -378,19 +359,6 @@ export default function VoiceStudioApp({
     }));
   }
 
-  function handleChangeScriptStatus(
-    gameSlug: string,
-    scriptId: string,
-    nextStatus: ProductionStatus
-  ) {
-    updateProjectBySlug(gameSlug, (proj) => ({
-      ...proj,
-      scripts: proj.scripts.map((s) =>
-        s.id === scriptId ? { ...s, status: nextStatus } : s
-      ),
-    }));
-  }
-
   function handleUpdateBeat(
     beatId: string,
     field: keyof ScriptBeat,
@@ -473,7 +441,6 @@ export default function VoiceStudioApp({
     setSelectedScriptId(created.id);
     setLangFilter("all");
     setFormatFilter("all");
-    setStatusFilter("all");
     setBpTopic("");
     setBpRefUrl("");
     setShowBlueprintModal(false);
@@ -746,17 +713,6 @@ export default function VoiceStudioApp({
                 <FileText className="h-3.5 w-3.5" />
                 2. สคริปต์ & เสียง
               </button>
-              <button
-                onClick={() => setActiveTab("pipeline")}
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
-                  activeTab === "pipeline"
-                    ? "bg-[#e2c275] text-[#0b0d12]"
-                    : "text-slate-300 hover:text-white"
-                }`}
-              >
-                <KanbanSquare className="h-3.5 w-3.5" />
-                3. คิวงาน
-              </button>
 
               <span className="mx-1 h-4 w-px shrink-0 bg-[#262d42]" />
 
@@ -880,7 +836,6 @@ export default function VoiceStudioApp({
               setSelectedScriptId(newScript.id);
               setLangFilter("all");
               setFormatFilter("all");
-              setStatusFilter("all");
               setActiveTab("studio");
             }}
           />
@@ -1041,35 +996,10 @@ export default function VoiceStudioApp({
                         ))}
                       </div>
 
-                      {/* Status Filter */}
-                      <div className="mb-3">
-                        <select
-                          value={statusFilter}
-                          onChange={(e) =>
-                            setStatusFilter(
-                              e.target.value as "all" | ProductionStatus
-                            )
-                          }
-                          className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-2.5 py-1.5 text-[11px] text-slate-300 outline-none focus:border-[#e2c275]"
-                        >
-                          <option value="all">
-                            All Statuses ({visibleScriptsForGame.length})
-                          </option>
-                          {STATUS_ORDER.map((st) => (
-                            <option key={st} value={st}>
-                              {STATUS_META[st].labelTh} ({STATUS_META[st].label})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
                       {/* Script List */}
-                      <div className="flex max-h-[58vh] flex-col gap-2 overflow-y-auto pr-1">
+                      <div className="mt-3 flex max-h-[58vh] flex-col gap-2 overflow-y-auto pr-1">
                         {filteredScripts.map((script) => {
                           const isSelected = currentScript?.id === script.id;
-                          const stMeta =
-                            STATUS_META[script.status ?? "scripting"] ??
-                            STATUS_META.scripting;
                           const previewExport = buildTtsExport(
                             script,
                             currentProject.glossary,
@@ -1109,11 +1039,6 @@ export default function VoiceStudioApp({
                                     }`}
                                   >
                                     {script.format === "short" ? "9:16" : "16:9"}
-                                  </span>
-                                  <span
-                                    className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${stMeta.pillClass}`}
-                                  >
-                                    {stMeta.labelTh}
                                   </span>
                                 </div>
                                 <button
@@ -1184,29 +1109,6 @@ export default function VoiceStudioApp({
                         >
                           <option value="short">9:16 Short</option>
                           <option value="long">16:9 Long</option>
-                        </select>
-                        <select
-                          value={currentScript.status ?? "scripting"}
-                          onChange={(e) =>
-                            updateCurrentScript((s) => ({
-                              ...s,
-                              status: e.target.value as ProductionStatus,
-                            }))
-                          }
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-medium outline-none ${
-                            STATUS_META[currentScript.status ?? "scripting"]
-                              .pillClass
-                          }`}
-                        >
-                          {STATUS_ORDER.map((st) => (
-                            <option
-                              key={st}
-                              value={st}
-                              className="bg-[#11141d] text-white"
-                            >
-                              {STATUS_META[st].labelTh} ({STATUS_META[st].label})
-                            </option>
-                          ))}
                         </select>
                       </div>
 
@@ -1553,27 +1455,6 @@ export default function VoiceStudioApp({
                         </button>
                       </div>
 
-                      {/* 1-Click Pipeline Handoff Shortcut */}
-                      {(currentScript.status === "idea" ||
-                        currentScript.status === "scripting") && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateCurrentScript((s) => ({
-                              ...s,
-                              status: "voice_ready",
-                            }))
-                          }
-                          className="flex w-full items-center justify-between rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20"
-                        >
-                          <span>เจนเสียงใน ElevenLabs เสร็จแล้ว?</span>
-                          <span className="flex shrink-0 items-center gap-1 font-semibold">
-                            อัปเดตคิว: เจนเสียงแล้ว
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </span>
-                        </button>
-                      )}
-
                       <div className="max-h-[34vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-xl border border-[#222738] bg-[#090b10] p-3.5 text-sm leading-relaxed text-slate-100 [overflow-wrap:anywhere]">
                         {ttsResult.fullText || (
                           <span className="text-slate-500">
@@ -1710,42 +1591,6 @@ export default function VoiceStudioApp({
                           </>
                         )}
                       </button>
-
-                      {currentScript.status === "voice_ready" && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateCurrentScript((s) => ({
-                              ...s,
-                              status: "editing",
-                            }))
-                          }
-                          className="flex w-full items-center justify-between rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-medium text-violet-300 transition hover:bg-violet-500/20"
-                        >
-                          <span>ส่งเข้า Cardboard AI แล้ว?</span>
-                          <span className="flex shrink-0 items-center gap-1 font-semibold">
-                            อัปเดตคิว: ตัดต่อ Cardboard
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </span>
-                        </button>
-                      )}
-                      {currentScript.status === "editing" && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateCurrentScript((s) => ({
-                              ...s,
-                              status: "published",
-                            }))
-                          }
-                          className="flex w-full items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
-                        >
-                          <span>ตัดต่อเสร็จและลงช่องแล้ว?</span>
-                          <span className="flex shrink-0 items-center gap-1 font-semibold">
-                            ทำเครื่องหมาย: ลงช่องแล้ว ✓
-                          </span>
-                        </button>
-                      )}
                       <pre className="max-h-[44vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-xl border border-[#222738] bg-[#090b10] p-3.5 font-mono text-xs leading-relaxed text-slate-200 [overflow-wrap:anywhere]">
                         {cardboardPrompt}
                       </pre>
@@ -1757,21 +1602,6 @@ export default function VoiceStudioApp({
               </div>
             )}
           </div>
-        )}
-
-        {/* PIPELINE BOARD TAB */}
-        {activeTab === "pipeline" && (
-          <PipelineBoardTab
-            projects={pipelineProjects}
-            activeGameSlug={currentProject.slug}
-            onSelectScript={(gameSlug, scriptId) => {
-              setSelectedGameSlug(gameSlug);
-              setSelectedScriptId(scriptId);
-              setActiveTab("studio");
-            }}
-            onChangeStatus={handleChangeScriptStatus}
-            onOpenNewScript={() => setShowBlueprintModal(true)}
-          />
         )}
 
         {/* GAME KNOWLEDGE HUB (Glossary + Facts combined) */}
