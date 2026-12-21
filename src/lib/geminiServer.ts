@@ -196,7 +196,7 @@ export async function callGeminiJson<T>({
   const resolvedKey = resolveGeminiApiKey(apiKey);
   if (!resolvedKey) {
     throw new Error(
-      "ยังไม่ได้ตั้งค่า GEMINI_API_KEY (กรุณาเพิ่ม GEMINI_API_KEY ใน Vercel Environment Variables หรือใส่ชั่วคราวในช่อง API Key ด้านบน)"
+      "ยังไม่ได้ตั้งค่า GEMINI_API_KEY (กรุณาเพิ่มค่านี้ที่ฝั่งเซิร์ฟเวอร์ หรือใส่ชั่วคราวในช่อง API Key ด้านบน)"
     );
   }
 
@@ -300,7 +300,7 @@ export async function callGeminiWithGoogleSearch(params: {
   const resolvedKey = resolveGeminiApiKey(params.apiKey);
   if (!resolvedKey) {
     throw new Error(
-      "ยังไม่ได้ตั้งค่า GEMINI_API_KEY (กรุณาเพิ่ม GEMINI_API_KEY ใน Vercel Environment Variables หรือใส่ชั่วคราวในช่อง API Key)"
+      "ยังไม่ได้ตั้งค่า GEMINI_API_KEY (กรุณาเพิ่มค่านี้ที่ฝั่งเซิร์ฟเวอร์ หรือใส่ชั่วคราวในช่อง API Key)"
     );
   }
 

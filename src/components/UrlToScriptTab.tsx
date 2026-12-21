@@ -4,21 +4,11 @@ import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
-  BookOpen,
-  BookOpenText,
   Check,
-  Eye,
-  FileText,
-  Film,
   KeyRound,
-  Languages,
   Loader2,
-  Lock,
-  Plus,
   RotateCcw,
-  Sparkles,
   Volume2,
-  Wand2,
   Youtube,
 } from "lucide-react";
 import type {
@@ -61,10 +51,27 @@ interface Props {
 }
 
 const TONE_OPTIONS = [
-  "เกมเมอร์สายไกด์ กระชับ ฉับไว เข้าประเด็นเร็ว (Fast-paced Gamer Guide)",
-  "นักสืบเล่าเรื่อง โทนลึกลับ น่าติดตาม (Detective Mystery Storytelling)",
-  "เล่าข่าว/รีวิว สนุก เป็นกันเอง เหมือนเพื่อนเล่าให้ฟัง (Casual Fun Gamer)",
+  {
+    label: "เกมเมอร์สายไกด์ — กระชับ ฉับไว",
+    value:
+      "เกมเมอร์สายไกด์ กระชับ ฉับไว เข้าประเด็นเร็ว (Fast-paced Gamer Guide)",
+  },
+  {
+    label: "นักสืบเล่าเรื่อง — ลึกลับ น่าติดตาม",
+    value: "นักสืบเล่าเรื่อง โทนลึกลับ น่าติดตาม (Detective Mystery Storytelling)",
+  },
+  {
+    label: "เล่าข่าว / รีวิว — สนุก เป็นกันเอง",
+    value:
+      "เล่าข่าว/รีวิว สนุก เป็นกันเอง เหมือนเพื่อนเล่าให้ฟัง (Casual Fun Gamer)",
+  },
 ];
+
+function formatModelLabel(model: ChannelConfig["voiceProfile"]["defaultModel"]) {
+  if (model === "eleven_v3") return "Eleven v3";
+  if (model === "eleven_flash_v2_5") return "Flash v2.5";
+  return "Multilingual v2";
+}
 
 export default function UrlToScriptTab({
   project,
@@ -74,36 +81,30 @@ export default function UrlToScriptTab({
   onScriptGenerated,
   onNavigate,
 }: Props) {
-  // Server key status + optional browser key
   const [serverKeyConfigured, setServerKeyConfigured] = useState<boolean | null>(
     null
   );
-  const [geminiModel, setGeminiModel] = useState("gemini-2.5-flash");
   const [clientApiKey, setClientApiKey] = useState("");
   const [showKeyInput, setShowKeyInput] = useState(false);
 
-  // Step 1: URL (Direct Gemini Multimodal) OR Manual Text (Fast Mode)
   const [urlInput, setUrlInput] = useState("");
   const [videoTitle, setVideoTitle] = useState("");
   const [videoAuthor, setVideoAuthor] = useState("");
   const [transcript, setTranscript] = useState("");
 
-  // Step 2: Compiled Story + Ideas
-  const [analysisMode, setAnalysisMode] = useState<AnalysisMode>("multimodal");
+  const analysisMode: AnalysisMode = "multimodal";
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<StoryAnalysisResponse | null>(null);
   const [glossaryAdded, setGlossaryAdded] = useState(false);
 
-  // Auto-learn: merge analyzed story into game facts
   const [mergingFacts, setMergingFacts] = useState(false);
   const [factsProposal, setFactsProposal] =
     useState<RefineFactsResponse | null>(null);
   const [factsMergedDone, setFactsMergedDone] = useState(false);
   const [factsMergeError, setFactsMergeError] = useState<string | null>(null);
 
-  // Step 3: Script generation per idea
-  const [toneStyle, setToneStyle] = useState(TONE_OPTIONS[0]);
+  const [toneStyle, setToneStyle] = useState(TONE_OPTIONS[0].value);
   const [includeV3Tags, setIncludeV3Tags] = useState(
     channelConfig.voiceProfile.defaultModel === "eleven_v3"
   );
@@ -112,7 +113,6 @@ export default function UrlToScriptTab({
   const [generatedIdeaKeys, setGeneratedIdeaKeys] = useState<string[]>([]);
   const [draftHydratedFor, setDraftHydratedFor] = useState<string | null>(null);
 
-  // Custom angle option after analysis
   const [customTitle, setCustomTitle] = useState("");
   const [customFormat, setCustomFormat] = useState<ScriptFormat>("short");
   const [customLang, setCustomLang] = useState<ScriptLang>("th");
@@ -127,10 +127,9 @@ export default function UrlToScriptTab({
 
     fetch("/api/analyze-story")
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { serverKeyConfigured?: boolean; model?: string } | null) => {
+      .then((data: { serverKeyConfigured?: boolean } | null) => {
         if (data) {
           setServerKeyConfigured(Boolean(data.serverKeyConfigured));
-          if (data.model) setGeminiModel(data.model);
           if (!data.serverKeyConfigured) setShowKeyInput(true);
         }
       })
@@ -139,7 +138,6 @@ export default function UrlToScriptTab({
       });
   }, []);
 
-  // Load saved URL analysis draft per game so switching tabs/reloading never loses the 4 ideas
   useEffect(() => {
     try {
       const raw = localStorage.getItem(
@@ -151,9 +149,6 @@ export default function UrlToScriptTab({
         setVideoTitle(saved.videoTitle ?? "");
         setVideoAuthor(saved.videoAuthor ?? "");
         setTranscript(saved.transcript ?? "");
-        setAnalysisMode(
-          saved.analysisMode === "fast" ? "fast" : "multimodal"
-        );
         setAnalysis(saved.analysis ?? null);
         setGeneratedIdeaKeys(
           Array.isArray(saved.generatedIdeaKeys) ? saved.generatedIdeaKeys : []
@@ -193,7 +188,7 @@ export default function UrlToScriptTab({
         JSON.stringify(payload)
       );
     } catch {
-      // ignore storage quota
+      // ignore
     }
   }, [
     draftHydratedFor,
@@ -238,21 +233,12 @@ export default function UrlToScriptTab({
     }
   }
 
-  const canAnalyze =
-    analysisMode === "multimodal"
-      ? Boolean(urlInput.trim())
-      : transcript.trim().length >= 40;
+  const canAnalyze = Boolean(urlInput.trim());
 
   async function handleAnalyzeStory(e?: React.FormEvent) {
     if (e) e.preventDefault();
-    if (analysisMode === "fast" && transcript.trim().length < 40) {
-      setAnalyzeError(
-        "กรุณาวางข้อความ / Transcript / Cardboard Breakdown อย่างน้อย 1 ย่อหน้าครับ"
-      );
-      return;
-    }
-    if (analysisMode === "multimodal" && !urlInput.trim()) {
-      setAnalyzeError("กรุณาวางลิงก์ YouTube สาธารณะก่อนครับ");
+    if (!urlInput.trim()) {
+      setAnalyzeError("กรุณาวางลิงก์ YouTube สาธารณะก่อนกดวิเคราะห์");
       return;
     }
     setAnalyzing(true);
@@ -266,13 +252,14 @@ export default function UrlToScriptTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           gameName: project.name,
-          videoTitle: analysisMode === "multimodal" ? undefined : videoTitle,
-          videoUrl: urlInput.trim() || undefined,
-          transcript: analysisMode === "fast" ? transcript : "",
+          videoUrl: urlInput.trim(),
+          transcript: "",
           factsMarkdown: project.factsMarkdown,
           existingGlossaryTerms: project.glossary.map((g) => g.source),
           analysisMode,
-          apiKey: serverKeyConfigured ? undefined : clientApiKey.trim() || undefined,
+          apiKey: serverKeyConfigured
+            ? undefined
+            : clientApiKey.trim() || undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -346,7 +333,9 @@ export default function UrlToScriptTab({
           factsMarkdown: project.factsMarkdown,
           channelConfig,
           includeV3Tags,
-          apiKey: serverKeyConfigured ? undefined : clientApiKey.trim() || undefined,
+          apiKey: serverKeyConfigured
+            ? undefined
+            : clientApiKey.trim() || undefined,
         }),
       });
 
@@ -452,210 +441,146 @@ export default function UrlToScriptTab({
     }
   }
 
-  return (
-    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-5">
-      {/* Top Step Progress & Gemini Key Status */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] px-4 py-3.5">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <Wand2 className="h-4 w-4 shrink-0 text-[#e2c275]" />
-              <h2 className="truncate text-sm font-semibold text-white sm:text-base">
-                1. สร้างจาก URL ({project.name})
-              </h2>
-            </div>
-            <p className="mt-0.5 hidden text-xs text-slate-400 sm:block">
-              วางลิงก์ YouTube → เรียบเรียงเนื้อเรื่อง + แตก 4 ไอเดีย → กดสร้างสคริปต์ส่งต่อไปขั้น 2 อัตโนมัติ
-            </p>
-          </div>
+  const factsReady = project.factsMarkdown.trim().length > 60;
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {(urlInput || analysis) && (
-              <button
-                type="button"
-                onClick={handleResetUrlSession}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#2a3147] bg-[#0b0e16] px-2.5 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:text-white"
-                title="ล้างผลวิเคราะห์เพื่อเริ่มลิงก์ใหม่"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                เริ่มลิงก์ใหม่
-              </button>
-            )}
-            {serverKeyConfigured ? (
-              <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-                <Check className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Gemini Env พร้อมใช้ ({geminiModel})</span>
-              </span>
-            ) : (
-              <button
-                onClick={() => setShowKeyInput((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300 transition hover:bg-amber-500/20"
-              >
-                <KeyRound className="h-3.5 w-3.5 shrink-0" />
-                {clientApiKey ? "ใช้ Gemini Key ในเบราว์เซอร์ ✓" : "ตั้งค่า Gemini API Key"}
-              </button>
-            )}
+  return (
+    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6">
+      {/* Quiet Page Heading + Inline Connected Context */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-xl font-semibold tracking-tight text-[#f2f4f8]">
+            สร้างสคริปต์จาก URL
+          </h2>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8d97ab]">
+            <span className="text-[#c5ccda]">{project.name}</span>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => onNavigate("facts")}
+              className="transition hover:text-[#e2c275]"
+            >
+              Facts {factsReady ? "พร้อมใช้" : "ยังว่าง"}
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => onNavigate("glossary")}
+              className="tabular-nums transition hover:text-[#e2c275]"
+            >
+              Glossary {project.glossary.length} คำ
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => onNavigate("settings")}
+              className="transition hover:text-[#e2c275]"
+            >
+              {formatModelLabel(channelConfig.voiceProfile.defaultModel)}
+            </button>
           </div>
         </div>
 
-        {/* Live Connected Context Strip (shows how other menus feed into URL -> Script) */}
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-[#22283a] pt-2.5 text-[11px]">
-          <span className="text-slate-500">เชื่อมข้อมูลอัตโนมัติ:</span>
-          <button
-            type="button"
-            onClick={() => onNavigate("facts")}
-            className="inline-flex items-center gap-1 rounded-md border border-[#262d42] bg-[#0b0e16] px-2 py-0.5 text-slate-300 transition hover:border-[#e2c275]/50 hover:text-white"
-            title="คลิกเพื่อแก้ไขคลังข้อมูลเกม (Facts)"
-          >
-            <BookOpen className="h-3 w-3 text-sky-400" />
-            <span>
-              Facts: {project.factsMarkdown.trim().length > 60 ? "พร้อมใช้ ✓" : "ยังว่าง"}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate("glossary")}
-            className="inline-flex items-center gap-1 rounded-md border border-[#262d42] bg-[#0b0e16] px-2 py-0.5 text-slate-300 transition hover:border-[#e2c275]/50 hover:text-white"
-            title="คลิกเพื่อแก้ไขพจนานุกรมคำอ่าน (Glossary)"
-          >
-            <Languages className="h-3 w-3 text-emerald-400" />
-            <span>Glossary: {project.glossary.length} คำ</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate("settings")}
-            className="inline-flex items-center gap-1 rounded-md border border-[#262d42] bg-[#0b0e16] px-2 py-0.5 text-slate-300 transition hover:border-[#e2c275]/50 hover:text-white"
-            title="คลิกเพื่อตั้งค่าโมเดลและเกณฑ์ความยาวประจำช่อง"
-          >
-            <Lock className="h-3 w-3 text-[#e2c275]" />
-            <span>
-              ช่องล็อก: {channelConfig.voiceProfile.defaultModel === "eleven_v3" ? "Eleven v3" : channelConfig.voiceProfile.defaultModel === "eleven_flash_v2_5" ? "Flash v2.5" : "Multilingual v2"}
-            </span>
-          </button>
+        <div className="flex shrink-0 items-center gap-3">
+          {(urlInput || analysis) && (
+            <button
+              type="button"
+              onClick={handleResetUrlSession}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9aa3b5] transition hover:text-[#f2f4f8]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              เริ่มลิงก์ใหม่
+            </button>
+          )}
+          {serverKeyConfigured === false && (
+            <button
+              type="button"
+              onClick={() => setShowKeyInput((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/15"
+            >
+              <KeyRound className="h-3.5 w-3.5 shrink-0" />
+              {clientApiKey ? "แก้ไข Gemini Key" : "ตั้งค่า Gemini Key"}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Optional BYOK Gemini API Key Drawer (only needed if Vercel Env isn't set) */}
-      {!serverKeyConfigured && showKeyInput && (
-        <div className="rounded-2xl border border-amber-500/30 bg-[#12151f] p-4">
+      {/* BYOK Key Drawer (only visible when server key isn't configured) */}
+      {serverKeyConfigured === false && showKeyInput && (
+        <div className="rounded-xl border border-amber-500/25 bg-[#11141c] p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-amber-300">
-              ตั้งค่า Gemini API Key (ฟรีที่ aistudio.google.com)
+            <span className="text-xs font-medium text-amber-200">
+              วาง Gemini API Key ชั่วคราว (เก็บเฉพาะในเบราว์เซอร์นี้)
             </span>
-            <span className="text-[11px] text-slate-400">
-              แนะนำสำหรับ Production: ใส่เป็น <code className="text-[#e2c275]">GEMINI_API_KEY</code> ใน Vercel → Settings → Environment Variables
+            <span className="text-xs text-[#8d97ab]">
+              หรือตั้งค่า <code className="text-[#e2c275]">GEMINI_API_KEY</code> ที่ฝั่งเซิร์ฟเวอร์
             </span>
           </div>
           <input
             type="password"
             value={clientApiKey}
             onChange={(e) => handleSaveClientKey(e.target.value)}
-            placeholder="วาง AIza... ชั่วคราวที่นี่เพื่อทดสอบทันที (เก็บเฉพาะในเบราว์เซอร์ของคุณ)"
-            className="w-full rounded-lg border border-[#2a3147] bg-[#090b10] px-3 py-2 font-mono text-xs text-white placeholder-slate-600 outline-none focus:border-[#e2c275]"
+            placeholder="AIza..."
+            className="w-full rounded-lg border border-white/10 bg-[#0e1118] px-3.5 py-2 font-mono text-xs text-[#f2f4f8] placeholder-[#687286] outline-none focus:border-[#e2c275]/70"
           />
         </div>
       )}
 
-      {/* STEP 1: Direct YouTube Link (Gemini Multimodal) OR Manual Text */}
+      {/* Primary Focal Card: YouTube URL Input */}
       <form
         onSubmit={handleAnalyzeStory}
-        className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5"
+        className="rounded-2xl border border-white/[0.08] bg-[#11141c] p-5 sm:p-6"
       >
-        <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e2c275] text-xs font-bold text-[#0b0d12]">
-              1
-            </span>
-            <h3 className="text-sm font-semibold text-white">
-              {analysisMode === "multimodal"
-                ? "วางลิงก์ YouTube แล้วกดวิเคราะห์ได้ทันที (ผ่าน Gemini โดยตรง)"
-                : "วางข้อความ / Transcript / Cardboard Breakdown"}
-            </h3>
-          </div>
-
-          <div className="flex shrink-0 rounded-xl border border-[#222738] bg-[#090b10] p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => {
-                setAnalysisMode("multimodal");
-                setAnalyzeError(null);
-              }}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition ${
-                analysisMode === "multimodal"
-                  ? "bg-[#e2c275] text-[#0b0d12]"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              <Film className="h-3.5 w-3.5" />
-              ลิงก์ YouTube (ดูภาพ+ฟังเสียง)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAnalysisMode("fast");
-                setAnalyzeError(null);
-              }}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition ${
-                analysisMode === "fast"
-                  ? "bg-sky-400 text-[#06111d]"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              <FileText className="h-3.5 w-3.5" />
-              วางข้อความเอง
-            </button>
-          </div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <label
+            htmlFor="youtube-url-input"
+            className="text-xs font-medium text-[#c5ccda]"
+          >
+            ลิงก์ YouTube / Shorts
+          </label>
+          <span className="text-xs text-[#8d97ab]">
+            วิเคราะห์ภาพและเสียงตรงจากลิงก์ YouTube
+          </span>
         </div>
 
-        {analysisMode === "multimodal" ? (
-          <div className="mb-3 flex flex-col gap-2">
-            <div className="relative">
-              <Youtube className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-rose-400" />
-              <input
-                type="text"
-                value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://youtu.be/4dWMRo27wmI หรือลิงก์ YouTube / Shorts สาธารณะ"
-                className="w-full rounded-xl border border-[#252c40] bg-[#090b10] py-2.5 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275] sm:text-sm"
-              />
-            </div>
-            <p className="text-[11px] text-slate-400">
-              ส่งลิงก์ให้ <b className="text-[#e2c275]">Gemini 2.5 Flash</b> ดูภาพและฟังเสียงตรงจากฝั่ง Google (ไม่ดึงซับผ่าน IP เซิร์ฟเวอร์ จึงไม่โดน YouTube บล็อก และใช้ได้แม้คลิปไม่มีซับ)
-            </p>
-            {videoTitle && (
-              <div className="flex flex-col gap-1 rounded-xl border border-[#22293d] bg-[#0b0e15] px-3.5 py-2 text-xs sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 break-words [overflow-wrap:anywhere]">
-                  <span className="font-semibold text-white">{videoTitle}</span>
-                  {videoAuthor && (
-                    <span className="ml-2 text-slate-400">by {videoAuthor}</span>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="mb-3 flex flex-col gap-2">
-            <textarea
-              rows={6}
-              value={transcript}
-              onChange={(e) => setTranscript(e.target.value)}
-              placeholder="วาง Transcript, ผลถอดฉากจาก Cardboard AI, Patch Notes หรือเนื้อข่าวเกมที่นี่ได้เลย (เหมาะกับคลิปยาว 30–60 นาที หรือแหล่งข้อมูลที่ไม่ใช่ YouTube)"
-              className="w-full resize-y rounded-xl border border-[#222738] bg-[#090b10] p-3 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 outline-none focus:border-[#e2c275]/60"
+        <div className="flex flex-col gap-2.5">
+          <div className="relative">
+            <Youtube className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#8d97ab]" />
+            <input
+              id="youtube-url-input"
+              type="text"
+              value={urlInput}
+              onChange={(e) => setUrlInput(e.target.value)}
+              placeholder="https://youtu.be/... หรือลิงก์ YouTube / Shorts สาธารณะ"
+              className="w-full rounded-xl border border-white/10 bg-[#0e1118] py-3 pl-10 pr-4 text-sm text-[#f2f4f8] placeholder-[#687286] outline-none transition focus:border-[#e2c275]/75"
             />
           </div>
-        )}
+          {videoTitle && (
+            <p className="truncate px-1 text-xs text-[#9aa3b5]">
+              <span className="font-medium text-[#f2f4f8]">{videoTitle}</span>
+              {videoAuthor && (
+                <span className="ml-1.5 text-[#7d879b]">· {videoAuthor}</span>
+              )}
+            </p>
+          )}
+        </div>
 
-        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs text-slate-400 sm:flex-row sm:items-center sm:gap-2">
-            <span className="shrink-0">โทนสคริปต์พูด:</span>
+        <div className="mt-4 flex flex-col gap-3 border-t border-white/[0.06] pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+            <label
+              htmlFor="tone-select"
+              className="shrink-0 text-xs text-[#8d97ab]"
+            >
+              โทนสคริปต์
+            </label>
             <select
+              id="tone-select"
               value={toneStyle}
               onChange={(e) => setToneStyle(e.target.value)}
-              className="w-full min-w-0 max-w-full truncate rounded-lg border border-[#252c40] bg-[#090b10] px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-[#e2c275] sm:max-w-[380px]"
+              className="w-full min-w-0 rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-xs text-[#f2f4f8] outline-none transition focus:border-[#e2c275]/70 sm:max-w-[300px]"
             >
               {TONE_OPTIONS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+                <option key={t.value} value={t.value} className="bg-[#11141c]">
+                  {t.label}
                 </option>
               ))}
             </select>
@@ -664,111 +589,115 @@ export default function UrlToScriptTab({
           <button
             type="submit"
             disabled={analyzing || !canAnalyze}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#e2c275] px-5 py-2.5 text-center text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:text-sm"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#e2c275] px-5 py-2.5 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#ecd291] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
           >
             {analyzing ? (
               <>
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                <span>
-                  {analysisMode === "multimodal"
-                    ? "Gemini กำลังดูภาพ + ฟังเสียง + เรียบเรียง (~15–30 วิ)..."
-                    : "กำลังเรียบเรียงเนื้อเรื่อง..."}
-                </span>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                กำลังวิเคราะห์ภาพและเสียง...
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4 shrink-0" />
-                <span>
-                  {analysisMode === "multimodal"
-                    ? "วิเคราะห์คลิป & เสนอ 4 ไอเดียตอน"
-                    : "เรียบเรียงข้อความ & เสนอ 4 ไอเดียตอน"}
-                </span>
+                วิเคราะห์ &amp; เสนอ 4 ไอเดีย
+                <ArrowRight className="h-4 w-4" />
               </>
             )}
           </button>
         </div>
 
         {analyzeError && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+          <div className="mt-4 flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 p-3 text-xs text-rose-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{analyzeError}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+              {analyzeError}
+            </span>
           </div>
         )}
       </form>
 
-      {/* STEP 2 & 3: Compiled Story + Episode Idea Cards */}
+      {/* Quiet Editorial Overview when idle */}
+      {!analysis && (
+        <div className="grid grid-cols-1 gap-6 border-t border-white/[0.06] pt-6 sm:grid-cols-3">
+          <div>
+            <p className="text-xs font-medium text-[#e2c275] tabular-nums">01.</p>
+            <h3 className="mt-1 text-sm font-semibold text-[#f2f4f8]">
+              วางลิงก์ YouTube
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-[#8d97ab]">
+              วางลิงก์คลิป YouTube หรือ Shorts สาธารณะได้เลย แม้คลิปจะไม่มีซับระบบก็ช่วยวิเคราะห์ภาพและเสียงให้
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-[#e2c275] tabular-nums">02.</p>
+            <h3 className="mt-1 text-sm font-semibold text-[#f2f4f8]">
+              สรุปเรื่อง &amp; เสนอ 4 มุมเล่า
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-[#8d97ab]">
+              ถอดไทม์ไลน์ ช็อตภาพเด่น คำศัพท์ใหม่ที่ควรเติมเข้า Glossary และไอเดียตอนพร้อม Hook
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-[#e2c275] tabular-nums">03.</p>
+            <h3 className="mt-1 text-sm font-semibold text-[#f2f4f8]">
+              สร้างสคริปต์เข้าสตูดิโอเสียง
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-[#8d97ab]">
+              คลิกเดียวได้บทพูด TH/EN ที่เชื่อมกับ Glossary อัตโนมัติ พร้อมคัดลอกวางใน ElevenLabs
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Results: Compiled Story & 4 Ideas */}
       {analysis && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left: Compiled Story + Timeline + New Glossary */}
-          <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
-            <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left: Story Compilation */}
+          <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
+            <section className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#11141c] p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-400 text-xs font-bold text-[#07111d]">
-                    2
-                  </span>
-                  <h3 className="text-sm font-semibold text-white">
-                    เนื้อเรื่องที่เรียบเรียงแล้ว
-                  </h3>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {analysis.modeUsed === "multimodal" && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#e2c275]/35 bg-[#e2c275]/10 px-2.5 py-0.5 text-[10px] font-medium text-[#e2c275]">
-                      <Film className="h-3 w-3 shrink-0" />
-                      Deep Multimodal
-                    </span>
+                <span className="text-xs font-medium text-[#8d97ab]">
+                  สรุปเนื้อเรื่อง
+                  {analysis.modeUsed === "multimodal" && " · ภาพและเสียง"}
+                </span>
+                <button
+                  type="button"
+                  disabled={mergingFacts || factsMergedDone}
+                  onClick={handleMergeStoryIntoFacts}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#e2c275] transition hover:text-[#ecd291] disabled:opacity-60"
+                >
+                  {mergingFacts ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      กำลังผสาน...
+                    </>
+                  ) : factsMergedDone ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      <span className="text-emerald-300">อัปเดต Facts แล้ว</span>
+                    </>
+                  ) : (
+                    "+ เติมเข้า Facts"
                   )}
-                  <button
-                    type="button"
-                    disabled={mergingFacts || factsMergedDone}
-                    onClick={handleMergeStoryIntoFacts}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                      factsMergedDone
-                        ? "bg-emerald-500/15 text-emerald-300"
-                        : "border border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
-                    }`}
-                    title="ให้ AI ขัดเกลาและเติมข้อเท็จจริงใหม่จากคลิปนี้เข้า Facts ของเกม"
-                  >
-                    {mergingFacts ? (
-                      <>
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                        กำลังขัดเกลา...
-                      </>
-                    ) : factsMergedDone ? (
-                      <>
-                        <Check className="h-3 w-3" />
-                        อัปเดต Facts แล้ว
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-3 w-3" />
-                        เติมเข้า Facts
-                      </>
-                    )}
-                  </button>
-                </div>
+                </button>
               </div>
 
               {factsMergeError && (
-                <div className="mb-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300 break-words">
-                  {factsMergeError}
-                </div>
+                <p className="mb-3 text-xs text-rose-300">{factsMergeError}</p>
               )}
 
               {factsProposal && (
-                <div className="mb-3 rounded-xl border border-emerald-500/35 bg-[#0a0f14] p-3 text-xs">
-                  <p className="mb-1.5 font-semibold text-emerald-300">
-                    สรุปสิ่งที่จะอัปเดตเข้า Facts ({project.name}):
+                <div className="mb-4 rounded-xl border border-white/10 bg-[#0e1118] p-3.5 text-xs">
+                  <p className="mb-2 font-medium text-[#f2f4f8]">
+                    สรุปสิ่งที่จะเพิ่มเข้า Facts
                   </p>
-                  <ul className="mb-2.5 flex flex-col gap-1 text-[11px] text-slate-200">
+                  <ul className="mb-3 space-y-1 text-[#9aa3b5]">
                     {factsProposal.changeSummary.map((c, idx) => (
-                      <li key={idx} className="flex items-start gap-1.5">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-                        <span className="break-words [overflow-wrap:anywhere]">{c}</span>
+                      <li key={idx} className="break-words [overflow-wrap:anywhere]">
+                        • {c}
                       </li>
                     ))}
                   </ul>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -779,15 +708,14 @@ export default function UrlToScriptTab({
                         setFactsProposal(null);
                         setFactsMergedDone(true);
                       }}
-                      className="flex items-center gap-1 rounded-lg bg-emerald-400 px-3 py-1.5 text-[11px] font-semibold text-[#04170e] hover:bg-emerald-300"
+                      className="rounded-lg bg-[#e2c275] px-3 py-1.5 font-semibold text-[#0b0d12] hover:bg-[#ecd291]"
                     >
-                      <Check className="h-3.5 w-3.5" />
-                      ยืนยันบันทึกเข้า Facts
+                      บันทึกเข้า Facts
                     </button>
                     <button
                       type="button"
                       onClick={() => setFactsProposal(null)}
-                      className="rounded-lg border border-[#2a3147] px-2.5 py-1.5 text-[11px] text-slate-300 hover:text-white"
+                      className="rounded-lg border border-white/10 px-3 py-1.5 text-[#9aa3b5] hover:text-white"
                     >
                       ยกเลิก
                     </button>
@@ -795,35 +723,31 @@ export default function UrlToScriptTab({
                 </div>
               )}
 
-              <h4 className="mb-2 break-words text-base font-semibold text-[#e2c275] [overflow-wrap:anywhere]">
+              <h3 className="break-words text-base font-semibold leading-snug text-[#f2f4f8] [overflow-wrap:anywhere]">
                 {analysis.storyTitle}
-              </h4>
-              <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-200 [overflow-wrap:anywhere] sm:text-sm">
+              </h3>
+              <p className="mt-2.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#c5ccda] [overflow-wrap:anywhere]">
                 {analysis.storySummary}
               </p>
 
               {/* Timeline */}
               {analysis.timeline?.length > 0 && (
-                <div className="mt-4 border-t border-[#1d2231] pt-3">
-                  <h5 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    <BookOpenText className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                    ลำดับเหตุการณ์ / โครงสร้างเรื่อง
-                  </h5>
-                  <div className="flex flex-col gap-2">
+                <div className="mt-5 border-t border-white/[0.06] pt-4">
+                  <h4 className="mb-3 text-xs font-semibold text-[#9aa3b5]">
+                    ลำดับเหตุการณ์
+                  </h4>
+                  <div className="divide-y divide-white/[0.05]">
                     {analysis.timeline.map((item, i) => (
-                      <div
-                        key={i}
-                        className="min-w-0 rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5"
-                      >
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-[#e2c275]">
+                      <div key={i} className="py-2.5 first:pt-0 last:pb-0">
+                        <div className="flex flex-wrap items-baseline gap-2 text-xs">
+                          <span className="shrink-0 font-mono tabular-nums text-[#e2c275]">
                             {item.time}
                           </span>
-                          <span className="min-w-0 break-words text-xs font-semibold text-white [overflow-wrap:anywhere]">
+                          <span className="font-medium text-[#f2f4f8]">
                             {item.phase}
                           </span>
                         </div>
-                        <p className="mt-1 break-words text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
+                        <p className="mt-1 break-words text-xs leading-relaxed text-[#9aa3b5] [overflow-wrap:anywhere]">
                           {item.summary}
                         </p>
                       </div>
@@ -835,33 +759,31 @@ export default function UrlToScriptTab({
               {/* Visual & Audio Highlights */}
               {analysis.visualAndAudioHighlights &&
                 analysis.visualAndAudioHighlights.length > 0 && (
-                  <div className="mt-4 border-t border-[#1d2231] pt-3">
-                    <h5 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      <Eye className="h-3.5 w-3.5 shrink-0 text-[#e2c275]" />
-                      ช็อตภาพ & เสียงเด่นที่ถอดได้ (ใช้ตัดต่อ Cardboard)
-                    </h5>
-                    <div className="flex flex-col gap-2">
+                  <div className="mt-5 border-t border-white/[0.06] pt-4">
+                    <h4 className="mb-3 text-xs font-semibold text-[#9aa3b5]">
+                      ช็อตภาพและเสียงเด่น
+                    </h4>
+                    <div className="divide-y divide-white/[0.05]">
                       {analysis.visualAndAudioHighlights.map((item, i) => (
                         <div
                           key={i}
-                          className="min-w-0 rounded-xl border border-[#1f2536] bg-[#0a0c12] p-2.5 text-xs"
+                          className="py-2.5 text-xs first:pt-0 last:pb-0"
                         >
-                          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                            <span className="shrink-0 rounded bg-[#e2c275]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#e2c275]">
+                          <div className="flex flex-wrap items-baseline gap-2">
+                            <span className="shrink-0 font-mono tabular-nums text-[#e2c275]">
                               {item.time}
                             </span>
-                            <span className="min-w-0 break-words text-[11px] text-slate-400 [overflow-wrap:anywhere]">
+                            <span className="text-[#8d97ab]">
                               {item.whyUseIt}
                             </span>
                           </div>
-                          <p className="break-words text-slate-200 [overflow-wrap:anywhere]">
-                            <span className="font-semibold text-sky-300">ภาพ: </span>
+                          <p className="mt-1 break-words text-[#d0d6e3] [overflow-wrap:anywhere]">
+                            <span className="text-[#8d97ab]">ภาพ: </span>
                             {item.visual}
                           </p>
-                          <p className="mt-1 flex items-start gap-1 text-slate-300">
-                            <Volume2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
-                            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
-                              <span className="font-semibold text-emerald-300">เสียง: </span>
+                          <p className="mt-0.5 flex items-start gap-1.5 text-[#9aa3b5]">
+                            <Volume2 className="mt-0.5 h-3 w-3 shrink-0 text-[#8d97ab]" />
+                            <span className="break-words [overflow-wrap:anywhere]">
                               {item.audioCue}
                             </span>
                           </p>
@@ -871,154 +793,127 @@ export default function UrlToScriptTab({
                   </div>
                 )}
 
-              {/* Retention Secrets */}
+              {/* Retention Notes */}
               {analysis.retentionSecrets?.length > 0 && (
-                <div className="mt-4 border-t border-[#1d2231] pt-3">
-                  <h5 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    จุดแข็งที่ดึงคนดูอยู่ (Retention Notes)
-                  </h5>
-                  <ul className="flex flex-col gap-1.5 text-xs text-slate-300">
+                <div className="mt-5 border-t border-white/[0.06] pt-4">
+                  <h4 className="mb-2.5 text-xs font-semibold text-[#9aa3b5]">
+                    จุดดึงความสนใจคนดู
+                  </h4>
+                  <ul className="space-y-1.5 text-xs leading-relaxed text-[#c5ccda]">
                     {analysis.retentionSecrets.map((sec, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#e2c275]" />
-                        <span className="min-w-0 break-words [overflow-wrap:anywhere]">{sec}</span>
+                      <li key={i} className="break-words [overflow-wrap:anywhere]">
+                        • {sec}
                       </li>
                     ))}
                   </ul>
                 </div>
               )}
-            </div>
 
-            {/* Suggested New Glossary Terms */}
-            {analysis.suggestedGlossary?.length > 0 && (
-              <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4">
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <h4 className="text-xs font-semibold text-white">
-                      พบคำศัพท์เฉพาะใหม่ ({analysis.suggestedGlossary.length} คำ)
+              {/* Suggested Glossary Terms */}
+              {analysis.suggestedGlossary?.length > 0 && (
+                <div className="mt-5 border-t border-white/[0.06] pt-4">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold text-[#9aa3b5]">
+                      คำศัพท์ใหม่ ({analysis.suggestedGlossary.length} คำ)
                     </h4>
-                    <p className="text-[11px] text-slate-400">
-                      เพิ่มเข้า Glossary ของ {project.name} เพื่อให้ ElevenLabs อ่านชัด
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleAddSuggestedGlossary}
-                    disabled={glossaryAdded}
-                    className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                      glossaryAdded
-                        ? "bg-emerald-500/15 text-emerald-300"
-                        : "bg-[#e2c275]/20 text-[#e2c275] hover:bg-[#e2c275] hover:text-[#0b0d12]"
-                    }`}
-                  >
-                    {glossaryAdded ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        เพิ่มแล้ว
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-3.5 w-3.5" />
-                        เพิ่มทั้งหมด
-                      </>
-                    )}
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {analysis.suggestedGlossary.map((g) => (
-                    <span
-                      key={g.source}
-                      className="inline-flex max-w-full flex-wrap items-center gap-1 break-words rounded-md border border-[#252c40] bg-[#0a0c12] px-2 py-0.5 text-[11px] [overflow-wrap:anywhere]"
+                    <button
+                      type="button"
+                      onClick={handleAddSuggestedGlossary}
+                      disabled={glossaryAdded}
+                      className="text-xs font-medium text-[#e2c275] transition hover:text-[#ecd291] disabled:text-emerald-300"
                     >
-                      <span className="font-mono text-slate-300">{g.source}</span>
-                      <span className="text-slate-600">→</span>
-                      <span className="text-[#e2c275]">{g.th_tts}</span>
-                    </span>
-                  ))}
+                      {glossaryAdded ? "เพิ่มเข้า Glossary แล้ว ✓" : "+ เพิ่มทั้งหมด"}
+                    </button>
+                  </div>
+                  <p className="text-xs leading-relaxed text-[#9aa3b5]">
+                    {analysis.suggestedGlossary.map((g, i) => (
+                      <span key={g.source}>
+                        {i > 0 && (
+                          <span className="mx-1.5 text-[#4e5769]">·</span>
+                        )}
+                        <span className="font-mono text-[#d0d6e3]">
+                          {g.source}
+                        </span>
+                        <span className="mx-1 text-[#687286]">→</span>
+                        <span className="text-[#e2c275]">{g.th_tts}</span>
+                      </span>
+                    ))}
+                  </p>
                 </div>
-              </div>
-            )}
+              )}
+            </section>
           </div>
 
-          {/* Right: 4 Episode Ideas -> 1-Click Generate Spoken Script */}
+          {/* Right: 4 Episode Ideas */}
           <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
-            <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-400 text-xs font-bold text-[#05180f]">
-                    3
-                  </span>
-                  <h3 className="break-words text-sm font-semibold text-white">
-                    เลือกไอเดียเพื่อสร้างสคริปต์พูด (เข้า Studio พร้อมส่ง ElevenLabs ทันที)
-                  </h3>
-                </div>
-                <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#252c40] bg-[#0a0c12] px-2.5 py-1.5 text-[11px] font-medium text-slate-200">
+            <section className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#11141c] p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-[#f2f4f8]">
+                  เลือกไอเดียเพื่อสร้างสคริปต์
+                </h3>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#9aa3b5]">
                   <input
                     type="checkbox"
                     checked={includeV3Tags}
                     onChange={(e) => setIncludeV3Tags(e.target.checked)}
                     className="accent-[#e2c275]"
                   />
-                  แทรกแท็ก Eleven v3 อัตโนมัติ (40 แท็กทางการ)
+                  แทรกแท็ก Eleven v3
                 </label>
               </div>
 
               {generateError && (
-                <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+                <div className="mb-4 flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 p-3 text-xs text-rose-200">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">{generateError}</span>
+                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                    {generateError}
+                  </span>
                 </div>
               )}
 
-              <div className="flex flex-col gap-3">
+              <div className="divide-y divide-white/[0.07]">
                 {analysis.episodeIdeas?.map((idea, idx) => {
                   const keyTh = `${idea.id}_th`;
                   const keyEn = `${idea.id}_en`;
                   const isBusy = generatingKey !== null;
 
                   return (
-                    <div
+                    <article
                       key={idea.id || idx}
-                      className="min-w-0 rounded-xl border border-[#222738] bg-[#0a0c12] p-4 transition hover:border-[#343e59]"
+                      className="py-5 first:pt-1 last:pb-2"
                     >
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                              idea.format === "short"
-                                ? "bg-amber-500/15 text-amber-300"
-                                : "bg-emerald-500/15 text-emerald-300"
-                            }`}
-                          >
-                            {idea.format === "short"
-                              ? "9:16 Short (40–50s)"
-                              : "16:9 YouTube Long (4–5m)"}
-                          </span>
-                          <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-slate-300">
-                            {idea.blueprintId}
-                          </span>
-                        </div>
+                      <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-[#8d97ab]">
+                        <span>
+                          {idea.format === "short"
+                            ? "9:16 Short (40–50s)"
+                            : "16:9 YouTube (4–5m)"}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono text-[#7d879b]">
+                          {idea.blueprintId}
+                        </span>
                       </div>
 
-                      <h4 className="break-words text-sm font-semibold text-white [overflow-wrap:anywhere]">
+                      <h4 className="break-words text-base font-semibold text-[#f2f4f8] [overflow-wrap:anywhere]">
                         {idea.titleTh}
                       </h4>
-                      <p className="break-words text-xs text-slate-400 [overflow-wrap:anywhere]">
+                      <p className="mt-0.5 break-words text-xs text-[#8d97ab] [overflow-wrap:anywhere]">
                         {idea.titleEn}
                       </p>
 
-                      <div className="mt-2.5 break-words rounded-lg border border-[#1d2333] bg-[#111521] px-3 py-2 text-xs text-[#f2dba0] [overflow-wrap:anywhere]">
-                        <span className="font-semibold">Hook: </span>
+                      <p className="mt-3 break-words rounded-lg bg-[#0e1118] px-3.5 py-2.5 text-xs leading-relaxed text-[#ecd69d] [overflow-wrap:anywhere]">
+                        <span className="font-medium text-[#e2c275]">Hook: </span>
                         {idea.hookIdeaTh}
-                      </div>
+                      </p>
 
-                      <p className="mt-2 break-words text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
+                      <p className="mt-2.5 break-words text-xs leading-relaxed text-[#c5ccda] [overflow-wrap:anywhere]">
                         {idea.angleSummary}
                       </p>
-                      <p className="mt-1 break-words text-[11px] text-slate-500 [overflow-wrap:anywhere]">
-                        ทำไมน่าทำ: {idea.whyItWorks}
+                      <p className="mt-1 break-words text-xs text-[#7d879b] [overflow-wrap:anywhere]">
+                        จุดขาย: {idea.whyItWorks}
                       </p>
 
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#181d2b] pt-3">
+                      <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
                         <button
                           disabled={isBusy}
                           onClick={() =>
@@ -1032,21 +927,21 @@ export default function UrlToScriptTab({
                               lang: "th",
                             })
                           }
-                          className="flex items-center gap-1.5 rounded-lg bg-[#e2c275] px-3.5 py-2 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#e2c275] px-4 py-2 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#ecd291] disabled:opacity-45"
                         >
                           {generatingKey === keyTh ? (
                             <>
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              กำลังเขียนสคริปต์ TH...
+                              กำลังเขียนบท TH...
                             </>
                           ) : generatedIdeaKeys.includes(keyTh) ? (
                             <>
                               <Check className="h-3.5 w-3.5" />
-                              สร้าง TH แล้ว (สร้างซ้ำ)
+                              สร้าง TH แล้ว (สร้างใหม่)
                             </>
                           ) : (
                             <>
-                              สร้างสคริปต์พูด (TH)
+                              สร้างสคริปต์ไทย
                               <ArrowRight className="h-3.5 w-3.5" />
                             </>
                           )}
@@ -1065,61 +960,61 @@ export default function UrlToScriptTab({
                               lang: "en",
                             })
                           }
-                          className="flex items-center gap-1.5 rounded-lg border border-[#2c3550] bg-[#171c2b] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-violet-400/60 hover:text-white disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-4 py-2 text-xs font-medium text-[#c5ccda] transition hover:border-white/25 hover:text-white disabled:opacity-45"
                         >
                           {generatingKey === keyEn ? (
                             <>
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              Generating EN...
+                              กำลังเขียนบท EN...
                             </>
                           ) : generatedIdeaKeys.includes(keyEn) ? (
                             <>
                               <Check className="h-3.5 w-3.5 text-emerald-400" />
-                              EN Generated (Redo)
+                              สร้าง EN แล้ว (สร้างใหม่)
                             </>
                           ) : (
                             <>
-                              Generate Script (EN)
+                              สร้างสคริปต์อังกฤษ
                               <ArrowRight className="h-3.5 w-3.5" />
                             </>
                           )}
                         </button>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
 
-              {/* Custom Angle Generator */}
-              <div className="mt-4 rounded-xl border border-dashed border-[#2c3550] bg-[#0a0c12] p-4">
-                <p className="mb-2 text-xs font-semibold text-slate-300">
-                  หรือกำหนดมุมเล่าเรื่องเองจากเนื้อเรื่องที่เรียบเรียงไว้:
+              {/* Custom Angle Input */}
+              <div className="mt-4 border-t border-white/[0.08] pt-5">
+                <p className="mb-2.5 text-xs font-medium text-[#c5ccda]">
+                  หรือกำหนดมุมเล่าเอง
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                   <input
                     type="text"
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="เช่น เจาะลึกความสัมพันธ์ของแฝดนักสืบแบบสั้น ๆ"
-                    className="rounded-lg border border-[#222738] bg-[#11141d] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275] sm:col-span-6"
+                    placeholder="เช่น เจาะลึกความสัมพันธ์ของแฝดนักสืบแบบสั้น"
+                    className="rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-xs text-[#f2f4f8] placeholder-[#687286] outline-none focus:border-[#e2c275]/70 sm:col-span-6"
                   />
                   <select
                     value={customFormat}
                     onChange={(e) =>
                       setCustomFormat(e.target.value as ScriptFormat)
                     }
-                    className="rounded-lg border border-[#222738] bg-[#11141d] px-2.5 py-2 text-xs text-white outline-none sm:col-span-2"
+                    className="rounded-lg border border-white/10 bg-[#0e1118] px-2.5 py-2 text-xs text-[#f2f4f8] outline-none sm:col-span-2"
                   >
-                    <option value="short">Short</option>
-                    <option value="long">Long</option>
+                    <option value="short">9:16 สั้น</option>
+                    <option value="long">16:9 ยาว</option>
                   </select>
                   <select
                     value={customLang}
                     onChange={(e) => setCustomLang(e.target.value as ScriptLang)}
-                    className="rounded-lg border border-[#222738] bg-[#11141d] px-2.5 py-2 text-xs text-white outline-none sm:col-span-2"
+                    className="rounded-lg border border-white/10 bg-[#0e1118] px-2.5 py-2 text-xs text-[#f2f4f8] outline-none sm:col-span-2"
                   >
-                    <option value="th">TH</option>
-                    <option value="en">EN</option>
+                    <option value="th">ไทย</option>
+                    <option value="en">อังกฤษ</option>
                   </select>
                   <button
                     disabled={generatingKey !== null || !customTitle.trim()}
@@ -1132,7 +1027,7 @@ export default function UrlToScriptTab({
                         lang: customLang,
                       })
                     }
-                    className="flex items-center justify-center gap-1 rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#e2c275] hover:text-[#0b0d12] disabled:opacity-40 sm:col-span-2"
+                    className="inline-flex items-center justify-center rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-[#f2f4f8] transition hover:border-[#e2c275]/60 hover:text-[#e2c275] disabled:opacity-40 sm:col-span-2"
                   >
                     {generatingKey === "custom" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1142,7 +1037,7 @@ export default function UrlToScriptTab({
                   </button>
                 </div>
               </div>
-            </div>
+            </section>
           </div>
         </div>
       )}

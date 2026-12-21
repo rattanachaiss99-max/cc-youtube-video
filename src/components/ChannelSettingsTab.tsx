@@ -1,16 +1,8 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import {
-  Check,
-  Clapperboard,
-  Download,
-  Gauge,
-  HardDriveDownload,
-  Lock,
-  Mic,
-  Upload,
-} from "lucide-react";
+import { Check, Download, RotateCcw, Upload } from "lucide-react";
+import AutoResizeTextarea from "@/components/AutoResizeTextarea";
 import type { ChannelConfig, GameProject, StudioBackupBundle } from "@/lib/types";
 
 interface Props {
@@ -20,7 +12,13 @@ interface Props {
   onImportBackup: (bundle: StudioBackupBundle) => void;
   onExportBackup: () => void;
   onExportChannelConfig: () => void;
+  onRequestReset: () => void;
 }
+
+const inputCls =
+  "w-full rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-sm text-[#f2f4f8] placeholder-[#687286] outline-none transition focus:border-[#e2c275]/70";
+const numInputCls = `${inputCls} font-mono tabular-nums`;
+const labelCls = "mb-1.5 block text-xs text-[#9aa3b5]";
 
 export default function ChannelSettingsTab({
   config,
@@ -29,6 +27,7 @@ export default function ChannelSettingsTab({
   onImportBackup,
   onExportBackup,
   onExportChannelConfig,
+  onRequestReset,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [importStatus, setImportStatus] = useState<{
@@ -76,12 +75,12 @@ export default function ChannelSettingsTab({
       const text = await file.text();
       const parsed = JSON.parse(text) as StudioBackupBundle;
       if (!Array.isArray(parsed.projects) || parsed.projects.length === 0) {
-        throw new Error("Invalid backup file: missing projects array.");
+        throw new Error("ไฟล์ Backup ไม่มีข้อมูลโปรเจกต์เกม");
       }
       onImportBackup(parsed);
       setImportStatus({
         type: "ok",
-        msg: `นำเข้าข้อมูลสำเร็จ (${parsed.projects.length} เกม) พร้อมใช้งานทันที!`,
+        msg: `นำเข้าข้อมูลสำเร็จ (${parsed.projects.length} เกม)`,
       });
     } catch (err) {
       setImportStatus({
@@ -97,388 +96,385 @@ export default function ChannelSettingsTab({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5">
-      {/* Banner */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#171b26] to-[#11141d] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e2c275]/15 text-[#e2c275]">
-            <Lock className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="break-words text-base font-semibold text-white">
-              Locked Channel DNA & Studio Backup
-            </h2>
-            <p className="mt-0.5 break-words text-xs text-slate-400">
-              ตัวแปรทั้งหมดในหน้านี้จะถูกล็อกเป็นมาตรฐานกลาง ใช้ร่วมกันทุกเกม (เปลี่ยนเกมไม่ต้องตั้งค่าใหม่)
-            </p>
-          </div>
+    <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-6">
+      {/* Page Title */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-[#f2f4f8]">
+            ตั้งค่าช่อง &amp; สำรองข้อมูล
+          </h2>
+          <p className="mt-1 text-xs text-[#9aa3b5]">
+            ค่ามาตรฐานกลางที่ใช้ร่วมกันทุกเกมในสตูดิโอ
+          </p>
         </div>
         <button
+          type="button"
           onClick={onExportChannelConfig}
-          className="flex items-center gap-1.5 rounded-lg border border-[#2c344d] bg-[#0b0d12] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-[#e2c275]/60 hover:text-white"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-lg border border-white/10 px-3.5 py-2 text-xs font-medium text-[#c5ccda] transition hover:border-white/25 hover:text-white sm:self-auto"
         >
           <Download className="h-3.5 w-3.5 text-[#e2c275]" />
-          Export channel-config.json
+          ส่งออก channel-config.json
         </button>
       </div>
 
-      {/* Backup & Restore Card */}
-      <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <HardDriveDownload className="h-4 w-4 text-emerald-400" />
-            <h3 className="text-sm font-semibold text-white">
-              Full Studio Backup / Sync ข้ามเครื่อง (.json)
+      {/* Main Single-Elevation Settings Panel */}
+      <div className="divide-y divide-white/[0.08] rounded-2xl border border-white/[0.08] bg-[#11141c] px-5 sm:px-6">
+        {/* 1. Voice Profile */}
+        <section className="py-6">
+          <h3 className="text-sm font-semibold text-[#f2f4f8]">
+            01. โปรไฟล์เสียง ElevenLabs ประจำช่อง
+          </h3>
+          <p className="mt-1 text-xs text-[#8d97ab]">
+            กำหนดชื่อเสียง โมเดลหลัก และจังหวะพูดสำหรับคลิปสั้น/ยาว
+          </p>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className={labelCls}>ชื่อเสียงภาษาไทย</label>
+              <input
+                type="text"
+                value={config.voiceProfile.thVoiceName}
+                onChange={(e) => updateVoice("thVoiceName", e.target.value)}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>ElevenLabs Voice ID (ไทย)</label>
+              <input
+                type="text"
+                value={config.voiceProfile.thVoiceId}
+                onChange={(e) => updateVoice("thVoiceId", e.target.value)}
+                placeholder="เช่น 21m00Tcm4TlvDq8ikWAM"
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>ชื่อเสียงภาษาอังกฤษ</label>
+              <input
+                type="text"
+                value={config.voiceProfile.enVoiceName}
+                onChange={(e) => updateVoice("enVoiceName", e.target.value)}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>ElevenLabs Voice ID (อังกฤษ)</label>
+              <input
+                type="text"
+                value={config.voiceProfile.enVoiceId}
+                onChange={(e) => updateVoice("enVoiceId", e.target.value)}
+                placeholder="เช่น pNInz6obpgDQGcFmaJgB"
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-5">
+            <div className="col-span-2 sm:col-span-1">
+              <label className={labelCls}>โมเดลหลัก</label>
+              <select
+                value={config.voiceProfile.defaultModel}
+                onChange={(e) =>
+                  updateVoice(
+                    "defaultModel",
+                    e.target.value as ChannelConfig["voiceProfile"]["defaultModel"]
+                  )
+                }
+                className={inputCls}
+              >
+                <option value="eleven_multilingual_v2" className="bg-[#11141c]">
+                  Multilingual v2
+                </option>
+                <option value="eleven_v3" className="bg-[#11141c]">
+                  Eleven v3
+                </option>
+                <option value="eleven_flash_v2_5" className="bg-[#11141c]">
+                  Flash v2.5
+                </option>
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>ความเร็วคลิปสั้น</label>
+              <input
+                type="number"
+                step="0.02"
+                min="0.7"
+                max="1.3"
+                value={config.voiceProfile.shortSpeed}
+                onChange={(e) =>
+                  updateVoice("shortSpeed", parseFloat(e.target.value) || 1.08)
+                }
+                className={numInputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Stability สั้น</label>
+              <input
+                type="number"
+                step="0.05"
+                min="0.1"
+                max="1"
+                value={config.voiceProfile.shortStability}
+                onChange={(e) =>
+                  updateVoice(
+                    "shortStability",
+                    parseFloat(e.target.value) || 0.4
+                  )
+                }
+                className={numInputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>ความเร็วคลิปยาว</label>
+              <input
+                type="number"
+                step="0.02"
+                min="0.7"
+                max="1.3"
+                value={config.voiceProfile.longSpeed}
+                onChange={(e) =>
+                  updateVoice("longSpeed", parseFloat(e.target.value) || 1.04)
+                }
+                className={numInputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Stability ยาว</label>
+              <input
+                type="number"
+                step="0.05"
+                min="0.1"
+                max="1"
+                value={config.voiceProfile.longStability}
+                onChange={(e) =>
+                  updateVoice(
+                    "longStability",
+                    parseFloat(e.target.value) || 0.5
+                  )
+                }
+                className={numInputCls}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Pacing Guardrails */}
+        <section className="py-6">
+          <h3 className="text-sm font-semibold text-[#f2f4f8]">
+            02. เกณฑ์คุมความยาว &amp; เครดิต
+          </h3>
+          <p className="mt-1 text-xs text-[#8d97ab]">
+            ใช้เตือนในหน้าสคริปต์เมื่อบทพูดเกินความยาวเป้าหมาย
+          </p>
+
+          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div>
+              <label className={labelCls}>คลิปสั้นไทย (ตัวอักษรสูงสุด)</label>
+              <input
+                type="number"
+                value={config.pacingGuardrails.shortMaxCharsTh}
+                onChange={(e) =>
+                  updateGuardrail(
+                    "shortMaxCharsTh",
+                    parseInt(e.target.value, 10) || 1000
+                  )
+                }
+                className={numInputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>คลิปสั้นอังกฤษ (คำสูงสุด)</label>
+              <input
+                type="number"
+                value={config.pacingGuardrails.shortMaxWordsEn}
+                onChange={(e) =>
+                  updateGuardrail(
+                    "shortMaxWordsEn",
+                    parseInt(e.target.value, 10) || 165
+                  )
+                }
+                className={numInputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>คลิปยาวไทย (ตัวอักษรเป้าหมาย)</label>
+              <input
+                type="number"
+                value={config.pacingGuardrails.longTargetCharsTh}
+                onChange={(e) =>
+                  updateGuardrail(
+                    "longTargetCharsTh",
+                    parseInt(e.target.value, 10) || 4500
+                  )
+                }
+                className={numInputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>คลิปยาวอังกฤษ (คำเป้าหมาย)</label>
+              <input
+                type="number"
+                value={config.pacingGuardrails.longTargetWordsEn}
+                onChange={(e) =>
+                  updateGuardrail(
+                    "longTargetWordsEn",
+                    parseInt(e.target.value, 10) || 750
+                  )
+                }
+                className={numInputCls}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Cardboard Specs */}
+        <section className="py-6">
+          <h3 className="text-sm font-semibold text-[#f2f4f8]">
+            03. มาตรฐานตัดต่อ Cardboard
+          </h3>
+          <p className="mt-1 text-xs text-[#8d97ab]">
+            ค่าเหล่านี้จะถูกใส่ใน Edit Prompt อัตโนมัติ
+          </p>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className={labelCls}>ลดเสียงพื้นหลัง (dB)</label>
+              <input
+                type="number"
+                value={config.cardboardSpecs.audioDuckDb}
+                onChange={(e) =>
+                  updateCardboard(
+                    "audioDuckDb",
+                    parseInt(e.target.value, 10) || -18
+                  )
+                }
+                className={numInputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>จังหวะตัดคลิปสั้น</label>
+              <input
+                type="text"
+                value={config.cardboardSpecs.shortCutInterval}
+                onChange={(e) =>
+                  updateCardboard("shortCutInterval", e.target.value)
+                }
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>จังหวะตัดคลิปยาว</label>
+              <input
+                type="text"
+                value={config.cardboardSpecs.longCutInterval}
+                onChange={(e) =>
+                  updateCardboard("longCutInterval", e.target.value)
+                }
+                className={inputCls}
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className={labelCls}>สไตล์ซับภาษาไทย</label>
+              <AutoResizeTextarea
+                minRows={2}
+                value={config.cardboardSpecs.captionStyleTh}
+                onChange={(e) =>
+                  updateCardboard("captionStyleTh", e.target.value)
+                }
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>สไตล์ซับภาษาอังกฤษ</label>
+              <AutoResizeTextarea
+                minRows={2}
+                value={config.cardboardSpecs.captionStyleEn}
+                onChange={(e) =>
+                  updateCardboard("captionStyleEn", e.target.value)
+                }
+                className={inputCls}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Backup & Restore */}
+        <section className="py-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[#f2f4f8]">
+              04. สำรอง &amp; กู้คืนข้อมูล
             </h3>
+            <span className="text-xs tabular-nums text-[#8d97ab]">
+              {projects.length} เกม · {totalScripts} สคริปต์ · {totalTerms} คำศัพท์
+            </span>
           </div>
-          <span className="text-xs text-slate-400">
-            ปัจจุบัน: {projects.length} เกม • {totalScripts} สคริปต์ • {totalTerms} คำศัพท์
-          </span>
-        </div>
-        <p className="mb-4 text-xs text-slate-400">
-          ใช้สำรองข้อมูลทั้งหมด (ทุกเกม + ทุกสคริปต์ + Glossary + Facts + ค่า Channel Lock) เป็นไฟล์เดียว เพื่อเปิดทำงานต่อบนคอมหรือมือถือเครื่องอื่นได้ทันทีโดยไม่ต้องต่อ Database
-        </p>
+          <p className="mt-1 text-xs text-[#8d97ab]">
+            ส่งออกข้อมูลทั้งหมดเป็นไฟล์ .json เดียว เพื่อย้ายไปทำงานต่อบนเครื่องอื่นได้ทันที
+          </p>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={onExportBackup}
-            className="flex items-center gap-2 rounded-xl bg-[#e2c275] px-4 py-2 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f]"
-          >
-            <Download className="h-4 w-4" />
-            Export Full Studio Backup (.json)
-          </button>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleFileSelect}
-            className="hidden"
-          />
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-2 rounded-xl border border-[#2c344d] bg-[#171b26] px-4 py-2 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:text-white"
-          >
-            <Upload className="h-4 w-4" />
-            Import Studio Backup (.json)
-          </button>
-        </div>
-
-        {importStatus && (
-          <div
-            className={`mt-3 flex items-start gap-2 break-words rounded-lg px-3 py-2 text-xs [overflow-wrap:anywhere] ${
-              importStatus.type === "ok"
-                ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                : "border border-rose-500/30 bg-rose-500/10 text-rose-300"
-            }`}
-          >
-            {importStatus.type === "ok" && <Check className="mt-0.5 h-4 w-4 shrink-0" />}
-            <span>{importStatus.msg}</span>
-          </div>
-        )}
-      </div>
-
-      {/* 1. Locked ElevenLabs Voice Profile */}
-      <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
-        <div className="mb-4 flex items-center gap-2">
-          <Mic className="h-4 w-4 text-[#e2c275]" />
-          <h3 className="text-sm font-semibold text-white">
-            1. Locked ElevenLabs Voice Profile (เสียงประจำช่อง)
-          </h3>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Thai Voice Name (เสียงไทยประจำช่อง)
-            </label>
-            <input
-              type="text"
-              value={config.voiceProfile.thVoiceName}
-              onChange={(e) => updateVoice("thVoiceName", e.target.value)}
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Thai ElevenLabs Voice ID (เก็บไว้ใช้ตอนต่อ API)
-            </label>
-            <input
-              type="text"
-              value={config.voiceProfile.thVoiceId}
-              onChange={(e) => updateVoice("thVoiceId", e.target.value)}
-              placeholder="e.g. 21m00Tcm4TlvDq8ikWAM"
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white placeholder-slate-600 outline-none focus:border-[#e2c275]"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              English Voice Name (เสียงอังกฤษประจำช่อง)
-            </label>
-            <input
-              type="text"
-              value={config.voiceProfile.enVoiceName}
-              onChange={(e) => updateVoice("enVoiceName", e.target.value)}
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              English ElevenLabs Voice ID
-            </label>
-            <input
-              type="text"
-              value={config.voiceProfile.enVoiceId}
-              onChange={(e) => updateVoice("enVoiceId", e.target.value)}
-              placeholder="e.g. pNInz6obpgDQGcFmaJgB"
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white placeholder-slate-600 outline-none focus:border-[#e2c275]"
-            />
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <div className="col-span-2 sm:col-span-1">
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Default Model
-            </label>
-            <select
-              value={config.voiceProfile.defaultModel}
-              onChange={(e) =>
-                updateVoice(
-                  "defaultModel",
-                  e.target.value as ChannelConfig["voiceProfile"]["defaultModel"]
-                )
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-2.5 py-2 text-xs text-white outline-none focus:border-[#e2c275]"
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onExportBackup}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#e2c275] px-4 py-2 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#ecd291]"
             >
-              <option value="eleven_multilingual_v2">Multilingual v2</option>
-              <option value="eleven_v3">Eleven v3</option>
-              <option value="eleven_flash_v2_5">Flash v2.5</option>
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Short Speed
-            </label>
-            <input
-              type="number"
-              step="0.02"
-              min="0.7"
-              max="1.3"
-              value={config.voiceProfile.shortSpeed}
-              onChange={(e) =>
-                updateVoice("shortSpeed", parseFloat(e.target.value) || 1.08)
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Short Stability
-            </label>
-            <input
-              type="number"
-              step="0.05"
-              min="0.1"
-              max="1"
-              value={config.voiceProfile.shortStability}
-              onChange={(e) =>
-                updateVoice("shortStability", parseFloat(e.target.value) || 0.4)
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Long Speed
-            </label>
-            <input
-              type="number"
-              step="0.02"
-              min="0.7"
-              max="1.3"
-              value={config.voiceProfile.longSpeed}
-              onChange={(e) =>
-                updateVoice("longSpeed", parseFloat(e.target.value) || 1.04)
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Long Stability
-            </label>
-            <input
-              type="number"
-              step="0.05"
-              min="0.1"
-              max="1"
-              value={config.voiceProfile.longStability}
-              onChange={(e) =>
-                updateVoice("longStability", parseFloat(e.target.value) || 0.5)
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-        </div>
-      </div>
+              <Download className="h-3.5 w-3.5" />
+              ส่งออก Backup (.json)
+            </button>
 
-      {/* 2. Locked Pacing Guardrails */}
-      <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
-        <div className="mb-4 flex items-center gap-2">
-          <Gauge className="h-4 w-4 text-sky-400" />
-          <h3 className="text-sm font-semibold text-white">
-            2. Locked Pacing Guardrails (เกณฑ์คุมความยาว & เครดิต)
-          </h3>
-        </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2 text-xs font-medium text-[#c5ccda] transition hover:border-white/25 hover:text-white"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              นำเข้า Backup (.json)
+            </button>
+          </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Short Max Chars (TH)
-            </label>
-            <input
-              type="number"
-              value={config.pacingGuardrails.shortMaxCharsTh}
-              onChange={(e) =>
-                updateGuardrail(
-                  "shortMaxCharsTh",
-                  parseInt(e.target.value, 10) || 1000
-                )
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Short Max Words (EN)
-            </label>
-            <input
-              type="number"
-              value={config.pacingGuardrails.shortMaxWordsEn}
-              onChange={(e) =>
-                updateGuardrail(
-                  "shortMaxWordsEn",
-                  parseInt(e.target.value, 10) || 165
-                )
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Long Target Chars (TH)
-            </label>
-            <input
-              type="number"
-              value={config.pacingGuardrails.longTargetCharsTh}
-              onChange={(e) =>
-                updateGuardrail(
-                  "longTargetCharsTh",
-                  parseInt(e.target.value, 10) || 4500
-                )
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Long Target Words (EN)
-            </label>
-            <input
-              type="number"
-              value={config.pacingGuardrails.longTargetWordsEn}
-              onChange={(e) =>
-                updateGuardrail(
-                  "longTargetWordsEn",
-                  parseInt(e.target.value, 10) || 750
-                )
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-        </div>
-      </div>
+          {importStatus && (
+            <p
+              className={`mt-3 flex items-center gap-1.5 text-xs ${
+                importStatus.type === "ok"
+                  ? "text-emerald-300"
+                  : "text-rose-300"
+              }`}
+            >
+              {importStatus.type === "ok" && <Check className="h-3.5 w-3.5" />}
+              <span>{importStatus.msg}</span>
+            </p>
+          )}
+        </section>
 
-      {/* 3. Locked Cardboard AI Editing Specs */}
-      <div className="rounded-2xl border border-[#1f2433] bg-[#11141d] p-5">
-        <div className="mb-4 flex items-center gap-2">
-          <Clapperboard className="h-4 w-4 text-violet-400" />
-          <h3 className="text-sm font-semibold text-white">
-            3. Locked Cardboard AI Edit Specs (อัปเดต Prompt ตัดต่ออัตโนมัติ)
-          </h3>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* Danger Zone: Reset */}
+        <section className="flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Audio Ducking (dB)
-            </label>
-            <input
-              type="number"
-              value={config.cardboardSpecs.audioDuckDb}
-              onChange={(e) =>
-                updateCardboard(
-                  "audioDuckDb",
-                  parseInt(e.target.value, 10) || -18
-                )
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#e2c275]"
-            />
+            <h3 className="text-sm font-medium text-[#f2f4f8]">
+              รีเซ็ตข้อมูลในเบราว์เซอร์
+            </h3>
+            <p className="mt-0.5 text-xs text-[#8d97ab]">
+              ล้างการแก้ไขทั้งหมดในเครื่องนี้และกลับไปใช้ข้อมูลเริ่มต้นจากโปรเจกต์
+            </p>
           </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Short Cut Interval
-            </label>
-            <input
-              type="text"
-              value={config.cardboardSpecs.shortCutInterval}
-              onChange={(e) =>
-                updateCardboard("shortCutInterval", e.target.value)
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Long Cut Interval
-            </label>
-            <input
-              type="text"
-              value={config.cardboardSpecs.longCutInterval}
-              onChange={(e) =>
-                updateCardboard("longCutInterval", e.target.value)
-              }
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-        </div>
-
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              Thai Caption Style
-            </label>
-            <input
-              type="text"
-              value={config.cardboardSpecs.captionStyleTh}
-              onChange={(e) => updateCardboard("captionStyleTh", e.target.value)}
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              English Caption Style
-            </label>
-            <input
-              type="text"
-              value={config.cardboardSpecs.captionStyleEn}
-              onChange={(e) => updateCardboard("captionStyleEn", e.target.value)}
-              className="w-full rounded-lg border border-[#222738] bg-[#090b10] px-3 py-2 text-xs text-white outline-none focus:border-[#e2c275]"
-            />
-          </div>
-        </div>
+          <button
+            type="button"
+            onClick={onRequestReset}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-lg border border-rose-500/30 px-3.5 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/10 sm:self-auto"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            รีเซ็ตค่าเริ่มต้น
+          </button>
+        </section>
       </div>
     </div>
   );

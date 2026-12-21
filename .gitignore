@@ -21,7 +21,8 @@ games/*/media/**/*.mp3
 games/*/inbox/**/*.vtt
 games/*/inbox/**/*.mp4
 
-# Logs & OS
+# Logs, temp artifacts & OS
+.playwright-cli/
 *.log
 .DS_Store
 Thumbs.db

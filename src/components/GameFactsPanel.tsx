@@ -8,7 +8,6 @@ import {
   ExternalLink,
   Globe,
   Loader2,
-  Sparkles,
   X,
   Youtube,
 } from "lucide-react";
@@ -67,7 +66,9 @@ export default function GameFactsPanel({
           existingFacts: project.factsMarkdown,
           existingGlossaryTerms: project.glossary.map((g) => g.source),
           focusQuery:
-            sourceMode === "web_search" ? focusQuery.trim() || undefined : undefined,
+            sourceMode === "web_search"
+              ? focusQuery.trim() || undefined
+              : undefined,
           youtubeUrl:
             sourceMode === "youtube_url" ? patchUrl.trim() : undefined,
           apiKey: clientKey,
@@ -100,8 +101,8 @@ export default function GameFactsPanel({
     const termCount = proposal.suggestedGlossary.length;
     setSavedNotice(
       termCount > 0
-        ? `อัปเดต Facts เป็นโครงสร้าง 3 ชั้นล่าสุด + เติมคำอ่าน Glossary ใหม่ ${termCount} คำเรียบร้อย!`
-        : "อัปเดต Facts เป็นโครงสร้าง 3 ชั้นล่าสุดเรียบร้อย!"
+        ? `อัปเดต Facts และเพิ่มคำอ่านใหม่ ${termCount} คำเรียบร้อยแล้ว`
+        : "อัปเดต Facts เรียบร้อยแล้ว"
     );
     setProposal(null);
     setShowDraftPreview(false);
@@ -109,35 +110,34 @@ export default function GameFactsPanel({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      {/* AI Smart Refine & Auto-Update Box */}
-      <div className="min-w-0 rounded-2xl border border-[#e2c275]/30 bg-gradient-to-r from-[#161a25] to-[#11141d] p-4 sm:p-5">
-        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Sparkles className="h-4 w-4 shrink-0 text-[#e2c275]" />
-              AI ขัดเกลา & อัปเดต Facts อัตโนมัติ (โครงสร้าง 3 ชั้น)
+    <div className="flex min-w-0 flex-col gap-6">
+      {/* AI Refine Section */}
+      <section className="rounded-2xl border border-white/[0.08] bg-[#11141c] p-5 sm:p-6">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-[#f2f4f8]">
+              อัปเดต Facts ด้วย AI
             </h3>
-            <p className="mt-0.5 text-xs text-slate-400">
-              ผสานข้อมูลใหม่ + ตัดข้อมูลหมดอายุ + แยก [Confirmed] กับ [Theory] + คุมความยาวไม่ให้บวม
+            <p className="mt-1 text-xs leading-relaxed text-[#9aa3b5]">
+              ผสานข้อมูลใหม่ ตัดข้อมูลเก่าที่หมดอายุ แยกข้อเท็จจริงกับทฤษฎี และคุมความยาวให้พอดี
             </p>
           </div>
 
-          <div className="flex shrink-0 rounded-xl border border-[#222738] bg-[#090b10] p-1 text-xs">
+          <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#0e1118] p-1 text-xs">
             <button
               type="button"
               onClick={() => {
                 setSourceMode("web_search");
                 setError(null);
               }}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 font-medium transition ${
                 sourceMode === "web_search"
-                  ? "bg-[#e2c275] text-[#0b0d12]"
-                  : "text-slate-300 hover:text-white"
+                  ? "bg-white/10 text-[#f2f4f8]"
+                  : "text-[#8d97ab] hover:text-[#f2f4f8]"
               }`}
             >
               <Globe className="h-3.5 w-3.5" />
-              Live Search เว็บ
+              ค้นเว็บล่าสุด
             </button>
             <button
               type="button"
@@ -145,39 +145,39 @@ export default function GameFactsPanel({
                 setSourceMode("youtube_url");
                 setError(null);
               }}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 font-medium transition ${
                 sourceMode === "youtube_url"
-                  ? "bg-[#e2c275] text-[#0b0d12]"
-                  : "text-slate-300 hover:text-white"
+                  ? "bg-white/10 text-[#f2f4f8]"
+                  : "text-[#8d97ab] hover:text-[#f2f4f8]"
               }`}
             >
               <Youtube className="h-3.5 w-3.5" />
-              ลิงก์แพตช์ YouTube
+              ลิงก์ YouTube
             </button>
           </div>
         </div>
 
         <form
           onSubmit={handleRunRefine}
-          className="flex flex-col gap-2 sm:flex-row"
+          className="flex flex-col gap-2.5 sm:flex-row"
         >
           {sourceMode === "web_search" ? (
             <input
               type="text"
               value={focusQuery}
               onChange={(e) => setFocusQuery(e.target.value)}
-              placeholder={`โฟกัสเพิ่มเติม (ไม่บังคับ) เช่น แพตช์ล่าสุด, แบนเนอร์ใหม่, ตัวละครใหม่ของ ${project.name}`}
-              className="min-w-0 flex-1 rounded-xl border border-[#283045] bg-[#090b10] px-3 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+              placeholder={`หัวข้อที่อยากค้นเพิ่ม (ไม่บังคับ) เช่น แพตช์ล่าสุด ตัวละครใหม่ของ ${project.name}`}
+              className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0e1118] px-3.5 py-2.5 text-sm text-[#f2f4f8] placeholder-[#687286] outline-none transition focus:border-[#e2c275]/70"
             />
           ) : (
             <div className="relative min-w-0 flex-1">
-              <Youtube className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-rose-400" />
+              <Youtube className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#8d97ab]" />
               <input
                 type="text"
                 value={patchUrl}
                 onChange={(e) => setPatchUrl(e.target.value)}
-                placeholder="วางลิงก์ YouTube แพตช์ใหม่ / Trailer / Dev Stream"
-                className="w-full rounded-xl border border-[#283045] bg-[#090b10] py-2.5 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#e2c275]"
+                placeholder="วางลิงก์ YouTube แพตช์ใหม่หรือตัวอย่างเกม"
+                className="w-full rounded-lg border border-white/10 bg-[#0e1118] py-2.5 pl-10 pr-3.5 text-sm text-[#f2f4f8] placeholder-[#687286] outline-none transition focus:border-[#e2c275]/70"
                 required
               />
             </div>
@@ -188,31 +188,25 @@ export default function GameFactsPanel({
             disabled={
               loading || (sourceMode === "youtube_url" && !patchUrl.trim())
             }
-            className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#e2c275] px-4 py-2.5 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#edd28f] disabled:opacity-50"
+            className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#e2c275] px-4 py-2.5 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#ecd291] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
                 {sourceMode === "web_search"
-                  ? "กำลังค้นเว็บ & ขัดเกลา..."
-                  : "กำลังดูคลิป & ผสานข้อมูล..."}
+                  ? "กำลังค้นและสรุป..."
+                  : "กำลังวิเคราะห์คลิป..."}
               </>
             ) : sourceMode === "web_search" ? (
-              <>
-                <Globe className="h-4 w-4" />
-                เช็กอัปเดตล่าสุดจากเว็บ
-              </>
+              "ค้นอัปเดตล่าสุด"
             ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                ดูคลิป & อัปเดต Facts
-              </>
+              "ดูคลิปและอัปเดต"
             )}
           </button>
         </form>
 
         {error && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+          <div className="mt-4 flex items-start gap-2 border-t border-white/[0.06] pt-3 text-xs text-rose-300">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span className="min-w-0 break-words [overflow-wrap:anywhere]">
               {error}
@@ -221,7 +215,7 @@ export default function GameFactsPanel({
         )}
 
         {savedNotice && (
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+          <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs text-emerald-300">
             <span className="flex items-center gap-2">
               <Check className="h-4 w-4 shrink-0" />
               {savedNotice}
@@ -229,70 +223,69 @@ export default function GameFactsPanel({
             <button
               type="button"
               onClick={() => setSavedNotice(null)}
-              className="p-0.5 hover:text-white"
+              aria-label="ปิดการแจ้งเตือน"
+              className="rounded p-1 text-[#8d97ab] hover:text-white"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
 
-        {/* 10-Second Human Review Proposal Card */}
         {proposal && (
-          <div className="mt-4 min-w-0 rounded-xl border border-emerald-500/35 bg-[#0a0f14] p-4">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-emerald-300">
-                พร้อมอัปเดต Facts (ตรวจสอบสรุปก่อนบันทึก — {proposal.updatedFactsMarkdown.length.toLocaleString()} chars)
+          <div className="mt-5 border-t border-white/[0.08] pt-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-[#f2f4f8]">
+                สรุปการเปลี่ยนแปลง
+                <span className="ml-2 text-xs font-normal tabular-nums text-[#8d97ab]">
+                  {proposal.updatedFactsMarkdown.length.toLocaleString()} ตัวอักษร
+                </span>
               </span>
               <button
                 type="button"
                 onClick={() => setShowDraftPreview((v) => !v)}
-                className="text-[11px] text-sky-300 underline hover:text-sky-200"
+                className="text-xs text-[#e2c275] underline-offset-4 hover:underline"
               >
-                {showDraftPreview ? "ซ่อนเนื้อหาเต็ม" : "ดูเนื้อหา Facts ใหม่ทั้งหมด"}
+                {showDraftPreview ? "ซ่อนเนื้อหาเต็ม" : "ดูเนื้อหาใหม่ทั้งหมด"}
               </button>
             </div>
 
-            <ul className="mb-3 flex flex-col gap-1 text-xs text-slate-200">
+            <ul className="mb-4 space-y-1.5 text-sm text-[#c5ccda]">
               {proposal.changeSummary.map((line, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">
-                    {line}
-                  </span>
+                <li
+                  key={i}
+                  className="min-w-0 break-words pl-3 [overflow-wrap:anywhere]"
+                >
+                  • {line}
                 </li>
               ))}
             </ul>
 
             {proposal.suggestedGlossary.length > 0 && (
-              <div className="mb-3">
-                <p className="mb-1 text-[11px] text-slate-400">
-                  คำศัพท์ใหม่ที่จะเติมเข้า Glossary ({proposal.suggestedGlossary.length} คำ):
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {proposal.suggestedGlossary.map((g) => (
-                    <span
-                      key={g.source}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#252c40] bg-[#111521] px-2 py-0.5 text-[11px]"
-                    >
-                      <span className="font-mono text-slate-300">{g.source}</span>
-                      <span className="text-slate-600">→</span>
-                      <span className="text-[#e2c275]">{g.th_tts}</span>
-                    </span>
-                  ))}
-                </div>
+              <div className="mb-4 text-xs leading-relaxed text-[#9aa3b5]">
+                <span className="font-medium text-[#f2f4f8]">
+                  คำศัพท์ใหม่ {proposal.suggestedGlossary.length} คำ:{" "}
+                </span>
+                {proposal.suggestedGlossary.map((g, i) => (
+                  <span key={g.source}>
+                    {i > 0 && <span className="mx-1.5 text-[#4e5769]">·</span>}
+                    <span className="font-mono text-[#d0d6e3]">{g.source}</span>
+                    <span className="mx-1 text-[#687286]">→</span>
+                    <span className="text-[#e2c275]">{g.th_tts}</span>
+                  </span>
+                ))}
               </div>
             )}
 
             {proposal.sources.length > 0 && (
-              <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="text-slate-500">แหล่งอ้างอิง:</span>
+              <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#8d97ab]">
+                <span>แหล่งอ้างอิง:</span>
                 {proposal.sources.map((s, idx) => (
                   <a
                     key={idx}
                     href={s.uri}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex max-w-[220px] items-center gap-1 truncate rounded border border-[#222a3f] bg-[#111521] px-2 py-0.5 text-sky-300 hover:border-sky-400/50"
+                    className="inline-flex max-w-[260px] items-center gap-1 truncate text-[#c5ccda] underline-offset-4 hover:text-[#e2c275] hover:underline"
                   >
                     <ExternalLink className="h-3 w-3 shrink-0" />
                     <span className="truncate">{s.title}</span>
@@ -302,74 +295,72 @@ export default function GameFactsPanel({
             )}
 
             {showDraftPreview && (
-              <pre className="mb-3 max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[#222738] bg-[#090b10] p-3 font-mono text-[11px] leading-relaxed text-slate-200 [overflow-wrap:anywhere]">
+              <pre className="mb-4 max-h-72 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-white/[0.08] bg-[#0e1118] p-4 font-mono text-xs leading-relaxed text-[#d0d6e3] [overflow-wrap:anywhere]">
                 {proposal.updatedFactsMarkdown}
               </pre>
             )}
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleApplyProposal}
-                className="flex items-center gap-1.5 rounded-lg bg-emerald-400 px-3.5 py-2 text-xs font-semibold text-[#04170e] transition hover:bg-emerald-300"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#e2c275] px-4 py-2 text-xs font-semibold text-[#0b0d12] transition hover:bg-[#ecd291]"
               >
-                <Check className="h-4 w-4" />
+                <Check className="h-3.5 w-3.5" />
                 ยืนยันบันทึก Facts
                 {proposal.suggestedGlossary.length > 0
-                  ? ` (+ เติม ${proposal.suggestedGlossary.length} คำศัพท์)`
+                  ? ` (+${proposal.suggestedGlossary.length} คำศัพท์)`
                   : ""}
               </button>
               <button
                 type="button"
                 onClick={() => setProposal(null)}
-                className="rounded-lg border border-[#2a3147] px-3 py-2 text-xs text-slate-300 hover:text-white"
+                className="rounded-lg border border-white/10 px-4 py-2 text-xs text-[#9aa3b5] transition hover:bg-white/5 hover:text-[#f2f4f8]"
               >
                 ยกเลิก
               </button>
             </div>
           </div>
         )}
-      </div>
+      </section>
 
       {/* Facts Editor */}
-      <div className="min-w-0 rounded-2xl border border-[#1f2433] bg-[#11141d] p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <section className="rounded-2xl border border-white/[0.08] bg-[#11141c] p-5 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-white">
-              ข้อมูลจริงของเกม (Game Facts & Lore)
+            <h3 className="text-sm font-semibold text-[#f2f4f8]">
+              ข้อมูลจริงของเกม (Markdown)
             </h3>
-            <p className="text-xs text-slate-400">
-              Gemini จะอ่านข้อมูลในช่องนี้ทุกครั้งที่วิเคราะห์ลิงก์และเขียนสคริปต์ในขั้น 1
+            <p className="mt-1 text-xs text-[#9aa3b5]">
+              Gemini จะอ่านข้อมูลนี้ทุกครั้งที่วิเคราะห์ลิงก์และเขียนสคริปต์
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4">
             <span
-              className={`rounded-md border px-2 py-1 font-mono text-[11px] ${
-                overBudget
-                  ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
-                  : "border-[#252c40] bg-[#090b10] text-slate-400"
+              className={`text-xs tabular-nums ${
+                overBudget ? "font-medium text-amber-300" : "text-[#8d97ab]"
               }`}
-              title="แนะนำคุมให้อยู่ไม่เกิน 6,000 ตัวอักษร เพื่อให้ส่งเข้า Prompt Gemini ได้ครบทุกบรรทัด"
+              title="แนะนำให้อยู่ไม่เกิน 6,000 ตัวอักษร เพื่อให้ส่งเข้า Gemini ได้ครบ"
             >
-              {factsLen.toLocaleString()} / 6,000 chars
+              {factsLen.toLocaleString()} / 6,000 ตัวอักษร
             </span>
             <button
               type="button"
               onClick={onExportFacts}
-              className="flex items-center gap-1.5 rounded-lg border border-[#283045] bg-[#171b26] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-xs font-medium text-[#c5ccda] transition hover:border-white/20 hover:text-white"
             >
               <Download className="h-3.5 w-3.5" />
-              Export facts.md
+              ดาวน์โหลด .md
             </button>
           </div>
         </div>
         <textarea
-          rows={22}
+          rows={20}
           value={project.factsMarkdown}
           onChange={(e) => onSaveFacts(e.target.value)}
-          className="w-full rounded-xl border border-[#222738] bg-[#090b10] p-4 font-mono text-xs leading-relaxed text-slate-200 outline-none focus:border-[#e2c275]/60"
+          className="w-full rounded-xl border border-white/[0.08] bg-[#0e1118] p-4 font-mono text-xs leading-relaxed text-[#e4e8f0] outline-none transition focus:border-[#e2c275]/60"
         />
-      </div>
+      </section>
     </div>
   );
 }

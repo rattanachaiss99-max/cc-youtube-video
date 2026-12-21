@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Noto_Sans_Thai } from "next/font/google";
+import { JetBrains_Mono, Noto_Sans_Thai, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-display",
   display: "swap",
 });
 
@@ -35,9 +36,9 @@ export default function RootLayout({
   return (
     <html
       lang="th"
-      className={`${inter.variable} ${notoThai.variable} ${jetbrainsMono.variable} dark`}
+      className={`${plusJakarta.variable} ${notoThai.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="min-h-screen bg-[#090b10] text-[#f3f5fa] antialiased selection:bg-[#e2c275]/25 selection:text-[#f8e7b7]">
+      <body className="min-h-screen bg-[#0b0d12] text-[#f2f4f8] antialiased selection:bg-[#e2c275]/25 selection:text-[#f8e7b7]">
         {children}
       </body>
     </html>

@@ -1,76 +1,71 @@
 # Game Voice Studio
 
-ระบบจัดการสคริปต์พูด (Voiceover Script) และเตรียมข้อความสำหรับสร้างเสียงพากย์ด้วย **ElevenLabs** แบบ **Multi-Game** รองรับทั้ง **ภาษาไทย (TH)** และ **ภาษาอังกฤษ (EN)** ทั้งคลิปสั้นแนวตั้ง (30–60 วินาที) และคลิปยาวแนวนอน (YouTube 3–10 นาที)
+เว็บแอปสำหรับ **เรียบเรียงบทพูดใหม่จากลิงก์ YouTube** และเตรียมข้อความสำหรับนำไปสร้างเสียงพากย์ด้วย **Gen AI Voice / ElevenLabs** แบบ **Multi-Game** รองรับทั้ง **ภาษาไทย (TH)** และ **ภาษาอังกฤษ (EN)** ทั้งคลิปสั้นแนวตั้ง (`9:16`) และคลิปยาวแนวนอน (`16:9`)
 
 ---
 
-## โครงสร้างโฟลเดอร์
+## ขั้นตอนการทำงานปัจจุบัน (Main Workflow)
+
+1. **วางลิงก์ YouTube / Shorts (`สร้างจาก URL`)**
+   - วางลิงก์คลิป YouTube สาธารณะ แล้วเลือกโทนสคริปต์
+   - ระบบวิเคราะห์ภาพและเสียง สรุปไทม์ไลน์ คำศัพท์ใหม่ที่ควรเพิ่มเข้า Glossary และเสนอ 4 ไอเดียตอนพร้อม Hook
+2. **เรียบเรียงบทพูดใหม่**
+   - เลือกไอเดีย (หรือกำหนดมุมเล่าเอง) เพื่อสร้างสคริปต์ TH/EN ที่มีโครงสร้าง Beat Map ชัดเจนและอ้างอิงข้อมูลจริงของเกมจาก `facts.md`
+3. **ตรวจแก้และคัดลอกไปเจนเสียง (`สคริปต์ & เสียง`)**
+   - แก้ไขบทพูดแต่ละท่อน แปลงคำทับศัพท์ตาม `glossary.json` อัตโนมัติ เช็กความยาว/เครดิตโดยประมาณ
+   - หากไม่ได้ใช้โมเดล `Eleven v3` ให้ปิดตัวเลือกคงแท็ก `[...]` ก่อนกดคัดลอก แล้วนำไปวางสร้างเสียงใน ElevenLabs ได้ทันที
+4. **จัดการข้อมูลเสริม (ซ่อนไว้ใต้ปุ่ม `•••` มุมขวาบน)**
+   - **คลังเกม:** แก้ไขคำอ่าน `Glossary` และข้อมูลจริง `Facts` ของแต่ละเกม
+   - **ตั้งค่าช่อง:** กำหนดโมเดลเสียง ค่า Speed/Stability เกณฑ์ความยาว และสำรอง/นำเข้าข้อมูล
+
+> หมายเหตุ: งานตัดต่อ (เช่น Cardboard) ยังไม่รวมอยู่ในขั้นตอนหลักปัจจุบัน
+
+---
+
+## โครงสร้างโปรเจกต์
 
 ```text
 game-voice-studio/
-├── README.md                          # คู่มือการใช้งานนี้
-├── core/                              # เครื่องมือและเทมเพลตกลาง (ใช้ร่วมกันทุกเกม)
-│   ├── elevenlabs-web-guide.md        # แนวทางตั้งค่าและวางสคริปต์บนเว็บ ElevenLabs
-│   ├── cardboard-workflow.md          # ชุด Prompt & คู่มือทำงานคู่ Cardboard AI (ขาเข้า + ขาออก)
-│   ├── import_reference.ps1           # แปลงผลถอดฉากจาก Cardboard / .srt / .txt -> โครงสคริปต์ .md
-│   ├── prepare_tts.ps1                # แปลงสคริปต์ .md -> .txt พร้อมก๊อปวาง ElevenLabs + คำนวณเครดิต/เวลา
-│   ├── build_cardboard_prompt.ps1     # สร้าง Prompt สั่งตัดต่อกลับเข้า Cardboard AI จากสคริปต์ที่เสร็จแล้ว
-│   └── templates/
-│       ├── short-script-template.md   # เทมเพลตคลิปสั้น 30–60 วิ (Shorts / TikTok / Reels)
-│       └── long-script-template.md    # เทมเพลตคลิปยาว YouTube 3–10 นาที
+├── AGENTS.md                  # กฎหลักของโปรเจกต์ (ควรอ่านก่อนแก้ไขโค้ดทุกครั้ง)
+├── README.md                  # คู่มือภาพรวมและวิธีใช้งานปัจจุบัน
+├── .env.example               # ตัวอย่างตัวแปรสภาพแวดล้อม (GEMINI_API_KEY, GEMINI_MODEL)
+├── src/
+│   ├── app/
+│   │   ├── page.tsx           # หน้าหลัก (โหลดข้อมูลเกมเริ่มต้นจาก games/)
+│   │   └── api/               # API routes: analyze-story, generate-script, bootstrap-game, refine-facts
+│   ├── components/            # UI หลัก (VoiceStudioApp, UrlToScriptTab, GameFactsPanel, ChannelSettingsTab)
+│   └── lib/                   # ตัวช่วยจัดการ TTS, Glossary, YouTube, Gemini และ Blueprints
+├── core/
+│   ├── channel-config.json    # ค่ามาตรฐานกลางของช่อง
+│   ├── elevenlabs-web-guide.md# แนวทางเลือกโมเดล ตั้งค่าเสียง และคุมจังหวะใน ElevenLabs
+│   └── templates/             # เทมเพลตสคริปต์คลิปสั้น/คลิปยาว (ใช้บล็อก TTS:START ... TTS:END)
 └── games/
-    └── silver-palace/                 # โปรเจกต์เกมแรก (เพิ่มเกมใหม่แค่สร้างโฟลเดอร์ใหม่ใต้ games/)
-        ├── game-profile.md            # โปรไฟล์เกม โทนเสียง และเสาหลักคอนเทนต์
-        ├── facts.md                   # คลังข้อมูลจริงของเกม (อ้างอิงเวลาเขียนสคริปต์)
-        ├── glossary.json              # พจนานุกรมคำอ่านเฉพาะเกม (ป้องกัน ElevenLabs อ่านเพี้ยน)
-        ├── inbox/                     # วางผลถอดฉาก/ซับจาก Cardboard AI หรือ YouTube เพื่อเรียบเรียงใหม่
-        ├── scripts/                   # สคริปต์ต้นฉบับ (.md) แยกตามตอนและภาษา
-        ├── exports/                   # ไฟล์ข้อความสะอาด (.txt) สำหรับ ElevenLabs + Edit Prompt สำหรับ Cardboard
-        └── media/                     # ไฟล์เสียงจาก ElevenLabs, ฟุตเทจเกม, และคลิปที่เรนเดอร์แล้ว
+    └── silver-palace/         # ข้อมูลเริ่มต้นของเกม (game-profile.md, facts.md, glossary.json, scripts/)
 ```
 
 ---
 
-## ขั้นตอนการทำงาน (Workflow ครบวงจร — Cardboard AI + ElevenLabs)
+## การรันและตรวจสอบโปรเจกต์
 
-1. **ดึงโครงสร้างคลิปตัวอย่างจาก Cardboard AI (ขาเข้า):**
-   - โยน URL คลิป YouTube / Shorts / Trailer ลงเว็บ Cardboard AI แล้วใช้ Prompt ใน `core/cardboard-workflow.md` ถอด Scene Breakdown + Transcript
-   - เซฟผลลัพธ์ลง `games/<game>/inbox/` แล้วรัน `core/import_reference.ps1` เพื่อสร้างโครงสคริปต์ `.md` ที่มี Beat Map อัตโนมัติ
-2. **เรียบเรียงสคริปต์พูดใหม่** ใน `games/<game>/scripts/` โดยอิงข้อมูลจาก `facts.md` และเขียนบทพูดใหม่ของเราเองไว้ในบล็อก `<!-- TTS:START --> ... <!-- TTS:END -->`
-3. **เตรียมข้อความและสร้างเสียงบน ElevenLabs (`prepare_tts.ps1`):**
-   - ดึงเฉพาะข้อความพูด (ตัดคำสั่งภาพ/ตัดต่อออก)
-   - แปลงคำทับศัพท์ตาม `glossary.json` ของเกมนั้นอัตโนมัติ
-   - คำนวณจำนวนตัวอักษร (เครดิต ElevenLabs) และเวลาพูดโดยประมาณ พร้อมก๊อปลง Clipboard ให้กด `Ctrl+V` บนเว็บ ElevenLabs
-4. **ส่งกลับไปตัดต่อบน Cardboard AI (ขาออก — `build_cardboard_prompt.ps1`):**
-   - สร้าง Edit Prompt สำเร็จรูปจาก Beat Map ในสคริปต์ `.md`
-   - อัปโหลดฟุตเทจ + ไฟล์เสียง `.mp3` จาก ElevenLabs ลง Cardboard AI แล้วกด `Ctrl+V` วาง Prompt เพื่อสั่งตัดภาพให้ตรงจังหวะเสียงพากย์!
+1. คัดลอก `.env.example` เป็น `.env.local` แล้วใส่ `GEMINI_API_KEY` (หรือกรอก Key ชั่วคราวในเบราว์เซอร์ได้หากยังไม่ได้ตั้งค่าฝั่งเซิร์ฟเวอร์)
+2. ติดตั้งแพ็กเกจและรัน dev server:
 
----
+```bash
+npm install
+npm run dev
+```
 
-## ตัวอย่างคำสั่งแปลงสคริปต์พร้อมก๊อปวาง ElevenLabs
+แอปจะเปิดที่ `http://localhost:3000`
 
-รันจากโฟลเดอร์ `c:\Users\ratta\gta-agent\game-voice-studio\`:
+3. ตรวจสอบก่อน deploy หรือหลังแก้โค้ด:
 
-```powershell
-# แปลงสคริปต์คลิปสั้นภาษาไทย + ก๊อปเข้า Clipboard ทันที
-.\core\prepare_tts.ps1 `
-  -ScriptPath ".\games\silver-palace\scripts\short_01_combat_parry_th.md" `
-  -GlossaryPath ".\games\silver-palace\glossary.json" `
-  -Lang "th" `
-  -CopyToClipboard
-
-# แปลงสคริปต์คลิปสั้นภาษาอังกฤษ (เก็บไฟล์ .txt ลง exports อัตโนมัติ)
-.\core\prepare_tts.ps1 `
-  -ScriptPath ".\games\silver-palace\scripts\short_01_combat_parry_en.md" `
-  -GlossaryPath ".\games\silver-palace\glossary.json" `
-  -Lang "en"
+```bash
+npx tsc --noEmit
+npm run build
 ```
 
 ---
 
-## วิธีเพิ่มเกมใหม่ในอนาคต
+## การเก็บข้อมูล
 
-1. สร้างโฟลเดอร์ `games/<ชื่อเกม>/`
-2. สร้างไฟล์ 3 ไฟล์: `game-profile.md`, `facts.md`, `glossary.json` (ก๊อปจาก `silver-palace` มาแก้ได้เลย)
-3. สร้างสคริปต์ใน `games/<ชื่อเกม>/scripts/` โดยใช้เทมเพลตจาก `core/templates/`
-4. รัน `prepare_tts.ps1` เหมือนเดิมได้เลยทันที
+ข้อมูลที่แก้ไขบนหน้าเว็บทั้งหมด (โปรเจกต์เกมที่เพิ่มใหม่ สคริปต์ที่สร้าง Glossary และค่าตั้งค่าช่อง) จะถูกบันทึกไว้ใน `localStorage` ของเบราว์เซอร์ และสามารถกด **ส่งออก / นำเข้าไฟล์สำรองข้อมูล** ได้จากเมนู `••• → ตั้งค่าช่อง`
