@@ -346,3 +346,179 @@ export function buildCardboardEditPrompt(
 
   return lines.join("\n").trim();
 }
+
+export interface SubtitleCue {
+  index: number;
+  startSec: number;
+  endSec: number;
+  startLabel: string;
+  endLabel: string;
+  text: string;
+}
+
+export interface SubtitleExportResult {
+  cues: SubtitleCue[];
+  cleanText: string;
+  srtText: string;
+  totalSeconds: number;
+}
+
+export function formatSrtTimestamp(seconds: number): string {
+  const clamped = Math.max(0, Math.round(seconds * 1000));
+  const ms = clamped % 1000;
+  const totalSec = Math.floor(clamped / 1000);
+  const s = totalSec % 60;
+  const totalMin = Math.floor(totalSec / 60);
+  const m = totalMin % 60;
+  const h = Math.floor(totalMin / 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(
+    s
+  ).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
+}
+
+function splitLongSubtitleSegment(
+  segment: string,
+  maxChars: number,
+  lang: ScriptLang
+): string[] {
+  const trimmed = segment.trim();
+  if (!trimmed) return [];
+  if (trimmed.length <= maxChars) return [trimmed];
+
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  // If multiple whitespace-separated chunks exist, pack them up to maxChars
+  if (words.length > 1) {
+    const out: string[] = [];
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (current && candidate.length > maxChars) {
+        out.push(current);
+        current = word;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) out.push(current);
+
+    // Avoid splitting an English phrase weirdly or leaving an unsplit Thai run
+    return out.flatMap((chunk) =>
+      chunk.length > Math.round(maxChars * 1.45) && lang === "th"
+        ? splitThaiLongRun(chunk, maxChars)
+        : [chunk]
+    );
+  }
+
+  return lang === "th" ? splitThaiLongRun(trimmed, maxChars) : [trimmed];
+}
+
+function splitThaiLongRun(text: string, maxChars: number): string[] {
+  // Use Intl.Segmenter when available to break cleanly on Thai word boundaries
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    try {
+      const segmenter = new Intl.Segmenter("th", { granularity: "word" });
+      const parts = Array.from(segmenter.segment(text), (s) => s.segment);
+      const out: string[] = [];
+      let current = "";
+      for (const part of parts) {
+        if (current && current.length + part.length > maxChars) {
+          out.push(current.trim());
+          current = part;
+        } else {
+          current += part;
+        }
+      }
+      if (current.trim()) out.push(current.trim());
+      return out.filter(Boolean);
+    } catch {
+      // Fallback below
+    }
+  }
+
+  const out: string[] = [];
+  let remaining = text;
+  while (remaining.length > maxChars) {
+    let splitAt = maxChars;
+    // Do not break immediately before Thai combining vowels/tone marks
+    while (
+      splitAt < remaining.length &&
+      /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(remaining[splitAt])
+    ) {
+      splitAt += 1;
+    }
+    out.push(remaining.slice(0, splitAt).trim());
+    remaining = remaining.slice(splitAt).trim();
+  }
+  if (remaining) out.push(remaining);
+  return out;
+}
+
+function estimateCueDurationSec(text: string, lang: ScriptLang): number {
+  const clean = text.trim();
+  if (!clean) return 0;
+  if (lang === "th") {
+    // Fast-paced Thai midpoint (~22 chars/sec)
+    return Math.max(1.0, Math.round((clean.length / 22) * 100) / 100);
+  }
+  const words = clean.split(/\s+/).filter(Boolean).length;
+  // Fast-paced EN midpoint (~2.8 words/sec)
+  return Math.max(1.0, Math.round((words / 2.8) * 100) / 100);
+}
+
+export function buildSubtitleExport(script: GameScript): SubtitleExportResult {
+  const isShort = script.format === "short";
+  const maxChars =
+    script.lang === "th" ? (isShort ? 28 : 44) : isShort ? 34 : 52;
+
+  const cues: SubtitleCue[] = [];
+  let cursorSec = 0;
+
+  for (const beat of script.beats) {
+    const stripped = beat.spoken
+      .replace(/\r\n/g, "\n")
+      .replace(/\[[a-zA-Z0-9_\-\s]+\]\s*/g, "")
+      .trim();
+    if (!stripped) continue;
+
+    // Split on natural breath boundaries (newlines, ellipses, em-dashes, sentence ends)
+    const rawSegments = stripped
+      .split(/\n+|\.{2,}|…|\s*—\s*|(?<=[!?])\s+/)
+      .map((s) => s.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+
+    const beatChunks = rawSegments.flatMap((seg) =>
+      splitLongSubtitleSegment(seg, maxChars, script.lang)
+    );
+
+    for (const text of beatChunks) {
+      const duration = estimateCueDurationSec(text, script.lang);
+      const startSec = cursorSec;
+      const endSec = startSec + duration;
+      cues.push({
+        index: cues.length + 1,
+        startSec,
+        endSec,
+        startLabel: formatSrtTimestamp(startSec),
+        endLabel: formatSrtTimestamp(endSec),
+        text,
+      });
+      cursorSec = endSec + 0.06;
+    }
+
+    // Slight pause between beats
+    cursorSec += 0.14;
+  }
+
+  const totalSeconds =
+    cues.length > 0 ? Math.round(cues[cues.length - 1].endSec * 10) / 10 : 0;
+
+  const cleanText = cues.map((c) => c.text).join("\n");
+  const srtText = cues
+    .map(
+      (c) => `${c.index}\n${c.startLabel} --> ${c.endLabel}\n${c.text}`
+    )
+    .join("\n\n");
+
+  return { cues, cleanText, srtText, totalSeconds };
+}
+
