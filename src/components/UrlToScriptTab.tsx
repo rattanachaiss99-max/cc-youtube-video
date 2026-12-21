@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
+  ChevronDown,
   KeyRound,
   Loader2,
   RotateCcw,
@@ -17,6 +18,7 @@ import type {
 } from "@/app/api/analyze-story/route";
 import type { RefineFactsResponse } from "@/app/api/refine-facts/route";
 import { formatVoicePreset } from "@/lib/blueprints";
+import { getRecommendedTagsForTone } from "@/lib/elevenLabsTags";
 import type {
   BlueprintId,
   ChannelConfig,
@@ -36,6 +38,8 @@ interface SavedUrlWorkspace {
   videoAuthor: string;
   transcript: string;
   analysisMode: AnalysisMode;
+  toneStyle?: string;
+  customTone?: string;
   analysis: StoryAnalysisResponse | null;
   generatedIdeaKeys: string[];
   glossaryAdded: boolean;
@@ -65,7 +69,13 @@ const TONE_OPTIONS = [
     value:
       "เล่าข่าว/รีวิว สนุก เป็นกันเอง เหมือนเพื่อนเล่าให้ฟัง (Casual Fun Gamer)",
   },
+  {
+    label: "กำหนดโทนเอง...",
+    value: "__custom__",
+  },
 ];
+
+const CUSTOM_TONE_VALUE = "__custom__";
 
 function formatModelLabel(model: ChannelConfig["voiceProfile"]["defaultModel"]) {
   if (model === "eleven_v3") return "Eleven v3";
@@ -97,6 +107,7 @@ export default function UrlToScriptTab({
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<StoryAnalysisResponse | null>(null);
   const [glossaryAdded, setGlossaryAdded] = useState(false);
+  const [showStoryDetails, setShowStoryDetails] = useState(false);
 
   const [mergingFacts, setMergingFacts] = useState(false);
   const [factsProposal, setFactsProposal] =
@@ -105,9 +116,8 @@ export default function UrlToScriptTab({
   const [factsMergeError, setFactsMergeError] = useState<string | null>(null);
 
   const [toneStyle, setToneStyle] = useState(TONE_OPTIONS[0].value);
-  const [includeV3Tags, setIncludeV3Tags] = useState(
-    channelConfig.voiceProfile.defaultModel === "eleven_v3"
-  );
+  const [customTone, setCustomTone] = useState("");
+  const [includeV3Tags, setIncludeV3Tags] = useState(true);
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [generatedIdeaKeys, setGeneratedIdeaKeys] = useState<string[]>([]);
@@ -149,6 +159,8 @@ export default function UrlToScriptTab({
         setVideoTitle(saved.videoTitle ?? "");
         setVideoAuthor(saved.videoAuthor ?? "");
         setTranscript(saved.transcript ?? "");
+        if (saved.toneStyle) setToneStyle(saved.toneStyle);
+        if (typeof saved.customTone === "string") setCustomTone(saved.customTone);
         setAnalysis(saved.analysis ?? null);
         setGeneratedIdeaKeys(
           Array.isArray(saved.generatedIdeaKeys) ? saved.generatedIdeaKeys : []
@@ -159,6 +171,8 @@ export default function UrlToScriptTab({
         setVideoTitle("");
         setVideoAuthor("");
         setTranscript("");
+        setToneStyle(TONE_OPTIONS[0].value);
+        setCustomTone("");
         setAnalysis(null);
         setGeneratedIdeaKeys([]);
         setGlossaryAdded(false);
@@ -179,6 +193,8 @@ export default function UrlToScriptTab({
         videoAuthor,
         transcript,
         analysisMode,
+        toneStyle,
+        customTone,
         analysis,
         generatedIdeaKeys,
         glossaryAdded,
@@ -198,6 +214,8 @@ export default function UrlToScriptTab({
     videoAuthor,
     transcript,
     analysisMode,
+    toneStyle,
+    customTone,
     analysis,
     generatedIdeaKeys,
     glossaryAdded,
@@ -211,6 +229,7 @@ export default function UrlToScriptTab({
     setAnalysis(null);
     setGeneratedIdeaKeys([]);
     setGlossaryAdded(false);
+    setShowStoryDetails(false);
     setFactsProposal(null);
     setFactsMergedDone(false);
     setFactsMergeError(null);
@@ -232,6 +251,12 @@ export default function UrlToScriptTab({
       // ignore
     }
   }
+
+  const effectiveToneStyle =
+    toneStyle === CUSTOM_TONE_VALUE
+      ? customTone.trim() || TONE_OPTIONS[0].value
+      : toneStyle;
+  const recommendedToneTags = getRecommendedTagsForTone(effectiveToneStyle);
 
   const canAnalyze = Boolean(urlInput.trim());
 
@@ -257,6 +282,7 @@ export default function UrlToScriptTab({
           factsMarkdown: project.factsMarkdown,
           existingGlossaryTerms: project.glossary.map((g) => g.source),
           analysisMode,
+          toneStyle: effectiveToneStyle,
           apiKey: serverKeyConfigured
             ? undefined
             : clientApiKey.trim() || undefined,
@@ -275,6 +301,7 @@ export default function UrlToScriptTab({
       if (data.videoTitle) setVideoTitle(data.videoTitle);
       if (data.videoAuthor) setVideoAuthor(data.videoAuthor);
       setAnalysis(data.analysis);
+      setShowStoryDetails(false);
       setGeneratedIdeaKeys([]);
       setFactsProposal(null);
       setFactsMergedDone(false);
@@ -325,7 +352,7 @@ export default function UrlToScriptTab({
           ideaTitle: params.ideaTitle,
           ideaAngle: params.ideaAngle,
           hookIdea: params.hookIdea,
-          toneStyle,
+          toneStyle: effectiveToneStyle,
           storySummary: analysis.storySummary,
           timelineText,
           visualHighlightsText,
@@ -564,26 +591,46 @@ export default function UrlToScriptTab({
           )}
         </div>
 
-        <div className="mt-4 flex flex-col gap-3 border-t border-white/[0.06] pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-            <label
-              htmlFor="tone-select"
-              className="shrink-0 text-xs text-[#8d97ab]"
-            >
-              โทนสคริปต์
-            </label>
-            <select
-              id="tone-select"
-              value={toneStyle}
-              onChange={(e) => setToneStyle(e.target.value)}
-              className="w-full min-w-0 rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-xs text-[#f2f4f8] outline-none transition focus:border-[#e2c275]/70 sm:max-w-[300px]"
-            >
-              {TONE_OPTIONS.map((t) => (
-                <option key={t.value} value={t.value} className="bg-[#11141c]">
-                  {t.label}
-                </option>
-              ))}
-            </select>
+        <div className="mt-4 flex flex-col gap-3 border-t border-white/[0.06] pt-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+              <label
+                htmlFor="tone-select"
+                className="shrink-0 text-xs text-[#8d97ab]"
+              >
+                โทนสคริปต์
+              </label>
+              <select
+                id="tone-select"
+                value={toneStyle}
+                onChange={(e) => setToneStyle(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-xs text-[#f2f4f8] outline-none transition focus:border-[#e2c275]/70 sm:max-w-[300px]"
+              >
+                {TONE_OPTIONS.map((t) => (
+                  <option key={t.value} value={t.value} className="bg-[#11141c]">
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {toneStyle === CUSTOM_TONE_VALUE && (
+              <input
+                type="text"
+                aria-label="ระบุโทนสคริปต์เอง"
+                value={customTone}
+                onChange={(e) => setCustomTone(e.target.value)}
+                placeholder="เช่น กวนๆ เป็นกันเอง เหมือนสตรีมเมอร์ หรือ ดราม่าจริงจัง"
+                className="w-full rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-xs text-[#f2f4f8] placeholder-[#687286] outline-none transition focus:border-[#e2c275]/70 sm:max-w-[420px]"
+              />
+            )}
+
+            <p className="text-[11px] leading-relaxed text-[#7d879b]">
+              แท็กอารมณ์ที่จับคู่กับโทนนี้:{" "}
+              <span className="font-mono text-[#c5ccda]">
+                {recommendedToneTags.slice(0, 5).join(" · ")}
+              </span>
+            </p>
           </div>
 
           <button
@@ -652,7 +699,11 @@ export default function UrlToScriptTab({
       {analysis && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left: Story Compilation */}
-          <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
+          <div
+            className={`flex min-w-0 flex-col gap-6 lg:col-span-5 ${
+              !showStoryDetails ? "lg:sticky lg:top-20 lg:self-start" : ""
+            }`}
+          >
             <section className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#11141c] p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#8d97ab]">
@@ -726,119 +777,177 @@ export default function UrlToScriptTab({
               <h3 className="break-words text-base font-semibold leading-snug text-[#f2f4f8] [overflow-wrap:anywhere]">
                 {analysis.storyTitle}
               </h3>
-              <p className="mt-2.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#c5ccda] [overflow-wrap:anywhere]">
-                {analysis.storySummary}
-              </p>
 
-              {/* Timeline */}
-              {analysis.timeline?.length > 0 && (
-                <div className="mt-5 border-t border-white/[0.06] pt-4">
-                  <h4 className="mb-3 text-xs font-semibold text-[#9aa3b5]">
-                    ลำดับเหตุการณ์
-                  </h4>
-                  <div className="divide-y divide-white/[0.05]">
-                    {analysis.timeline.map((item, i) => (
-                      <div key={i} className="py-2.5 first:pt-0 last:pb-0">
-                        <div className="flex flex-wrap items-baseline gap-2 text-xs">
-                          <span className="shrink-0 font-mono tabular-nums text-[#e2c275]">
-                            {item.time}
-                          </span>
-                          <span className="font-medium text-[#f2f4f8]">
-                            {item.phase}
-                          </span>
-                        </div>
-                        <p className="mt-1 break-words text-xs leading-relaxed text-[#9aa3b5] [overflow-wrap:anywhere]">
-                          {item.summary}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Visual & Audio Highlights */}
-              {analysis.visualAndAudioHighlights &&
-                analysis.visualAndAudioHighlights.length > 0 && (
-                  <div className="mt-5 border-t border-white/[0.06] pt-4">
-                    <h4 className="mb-3 text-xs font-semibold text-[#9aa3b5]">
-                      ช็อตภาพและเสียงเด่น
-                    </h4>
-                    <div className="divide-y divide-white/[0.05]">
-                      {analysis.visualAndAudioHighlights.map((item, i) => (
-                        <div
-                          key={i}
-                          className="py-2.5 text-xs first:pt-0 last:pb-0"
-                        >
-                          <div className="flex flex-wrap items-baseline gap-2">
-                            <span className="shrink-0 font-mono tabular-nums text-[#e2c275]">
-                              {item.time}
-                            </span>
-                            <span className="text-[#8d97ab]">
-                              {item.whyUseIt}
-                            </span>
-                          </div>
-                          <p className="mt-1 break-words text-[#d0d6e3] [overflow-wrap:anywhere]">
-                            <span className="text-[#8d97ab]">ภาพ: </span>
-                            {item.visual}
-                          </p>
-                          <p className="mt-0.5 flex items-start gap-1.5 text-[#9aa3b5]">
-                            <Volume2 className="mt-0.5 h-3 w-3 shrink-0 text-[#8d97ab]" />
-                            <span className="break-words [overflow-wrap:anywhere]">
-                              {item.audioCue}
-                            </span>
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-              {/* Retention Notes */}
+              {/* Always-visible overview: Retention Notes */}
               {analysis.retentionSecrets?.length > 0 && (
-                <div className="mt-5 border-t border-white/[0.06] pt-4">
-                  <h4 className="mb-2.5 text-xs font-semibold text-[#9aa3b5]">
+                <div className="mt-4 border-t border-white/[0.06] pt-4">
+                  <h4 className="mb-2.5 text-xs font-semibold text-[#e2c275]">
                     จุดดึงความสนใจคนดู
                   </h4>
-                  <ul className="space-y-1.5 text-xs leading-relaxed text-[#c5ccda]">
+                  <ul className="space-y-2 text-xs leading-relaxed text-[#d0d6e3]">
                     {analysis.retentionSecrets.map((sec, i) => (
-                      <li key={i} className="break-words [overflow-wrap:anywhere]">
-                        • {sec}
+                      <li
+                        key={i}
+                        className="flex items-start gap-2 break-words [overflow-wrap:anywhere]"
+                      >
+                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#e2c275]/80" />
+                        <span>{sec}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               )}
 
-              {/* Suggested Glossary Terms */}
-              {analysis.suggestedGlossary?.length > 0 && (
-                <div className="mt-5 border-t border-white/[0.06] pt-4">
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-xs font-semibold text-[#9aa3b5]">
-                      คำศัพท์ใหม่ ({analysis.suggestedGlossary.length} คำ)
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={handleAddSuggestedGlossary}
-                      disabled={glossaryAdded}
-                      className="text-xs font-medium text-[#e2c275] transition hover:text-[#ecd291] disabled:text-emerald-300"
-                    >
-                      {glossaryAdded ? "เพิ่มเข้า Glossary แล้ว ✓" : "+ เพิ่มทั้งหมด"}
-                    </button>
-                  </div>
-                  <p className="text-xs leading-relaxed text-[#9aa3b5]">
-                    {analysis.suggestedGlossary.map((g, i) => (
-                      <span key={g.source}>
-                        {i > 0 && (
-                          <span className="mx-1.5 text-[#4e5769]">·</span>
-                        )}
-                        <span className="font-mono text-[#d0d6e3]">
-                          {g.source}
-                        </span>
-                        <span className="mx-1 text-[#687286]">→</span>
-                        <span className="text-[#e2c275]">{g.th_tts}</span>
+              {/* Collapsible toggle for remaining details */}
+              <div className="mt-4 border-t border-white/[0.06] pt-3">
+                <button
+                  type="button"
+                  aria-expanded={showStoryDetails}
+                  onClick={() => setShowStoryDetails((prev) => !prev)}
+                  className="flex w-full items-center justify-between gap-3 rounded-lg py-1 text-left transition hover:text-[#f2f4f8]"
+                >
+                  <div className="min-w-0">
+                    <span className="block text-xs font-medium text-[#c5ccda]">
+                      {showStoryDetails
+                        ? "ซ่อนรายละเอียดเพิ่มเติม"
+                        : "ดูรายละเอียดเพิ่มเติม"}
+                    </span>
+                    {!showStoryDetails && (
+                      <span className="mt-0.5 block truncate text-[11px] tabular-nums text-[#7d879b]">
+                        {[
+                          "เรื่องย่อ",
+                          analysis.timeline?.length
+                            ? `ลำดับเหตุการณ์ ${analysis.timeline.length}`
+                            : null,
+                          analysis.visualAndAudioHighlights?.length
+                            ? `ช็อตเด่น ${analysis.visualAndAudioHighlights.length}`
+                            : null,
+                          analysis.suggestedGlossary?.length
+                            ? `คำศัพท์ใหม่ ${analysis.suggestedGlossary.length}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
-                    ))}
-                  </p>
+                    )}
+                  </div>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-[#8d97ab] transition-transform ${
+                      showStoryDetails ? "rotate-180 text-[#e2c275]" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {showStoryDetails && (
+                <div className="mt-3 space-y-5 border-t border-white/[0.06] pt-4">
+                  {/* Summary */}
+                  <div>
+                    <h4 className="mb-2 text-xs font-semibold text-[#9aa3b5]">
+                      เรื่องย่อ
+                    </h4>
+                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[#c5ccda] [overflow-wrap:anywhere]">
+                      {analysis.storySummary}
+                    </p>
+                  </div>
+
+                  {/* Timeline */}
+                  {analysis.timeline?.length > 0 && (
+                    <div className="border-t border-white/[0.06] pt-4">
+                      <h4 className="mb-3 text-xs font-semibold text-[#9aa3b5]">
+                        ลำดับเหตุการณ์
+                      </h4>
+                      <div className="divide-y divide-white/[0.05]">
+                        {analysis.timeline.map((item, i) => (
+                          <div key={i} className="py-2.5 first:pt-0 last:pb-0">
+                            <div className="flex flex-wrap items-baseline gap-2 text-xs">
+                              <span className="shrink-0 font-mono tabular-nums text-[#e2c275]">
+                                {item.time}
+                              </span>
+                              <span className="font-medium text-[#f2f4f8]">
+                                {item.phase}
+                              </span>
+                            </div>
+                            <p className="mt-1 break-words text-xs leading-relaxed text-[#9aa3b5] [overflow-wrap:anywhere]">
+                              {item.summary}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Visual & Audio Highlights */}
+                  {analysis.visualAndAudioHighlights &&
+                    analysis.visualAndAudioHighlights.length > 0 && (
+                      <div className="border-t border-white/[0.06] pt-4">
+                        <h4 className="mb-3 text-xs font-semibold text-[#9aa3b5]">
+                          ช็อตภาพและเสียงเด่น
+                        </h4>
+                        <div className="divide-y divide-white/[0.05]">
+                          {analysis.visualAndAudioHighlights.map((item, i) => (
+                            <div
+                              key={i}
+                              className="py-2.5 text-xs first:pt-0 last:pb-0"
+                            >
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className="shrink-0 font-mono tabular-nums text-[#e2c275]">
+                                  {item.time}
+                                </span>
+                                <span className="text-[#8d97ab]">
+                                  {item.whyUseIt}
+                                </span>
+                              </div>
+                              <p className="mt-1 break-words text-[#d0d6e3] [overflow-wrap:anywhere]">
+                                <span className="text-[#8d97ab]">ภาพ: </span>
+                                {item.visual}
+                              </p>
+                              <p className="mt-0.5 flex items-start gap-1.5 text-[#9aa3b5]">
+                                <Volume2 className="mt-0.5 h-3 w-3 shrink-0 text-[#8d97ab]" />
+                                <span className="break-words [overflow-wrap:anywhere]">
+                                  {item.audioCue}
+                                </span>
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                  {/* Suggested Glossary Terms */}
+                  {analysis.suggestedGlossary?.length > 0 && (
+                    <div className="border-t border-white/[0.06] pt-4">
+                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-xs font-semibold text-[#9aa3b5]">
+                          คำศัพท์ใหม่ ({analysis.suggestedGlossary.length} คำ)
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={handleAddSuggestedGlossary}
+                          disabled={glossaryAdded}
+                          className="text-xs font-medium text-[#e2c275] transition hover:text-[#ecd291] disabled:text-emerald-300"
+                        >
+                          {glossaryAdded
+                            ? "เพิ่มเข้า Glossary แล้ว ✓"
+                            : "+ เพิ่มทั้งหมด"}
+                        </button>
+                      </div>
+                      <p className="text-xs leading-relaxed text-[#9aa3b5]">
+                        {analysis.suggestedGlossary.map((g, i) => (
+                          <span key={g.source}>
+                            {i > 0 && (
+                              <span className="mx-1.5 text-[#4e5769]">·</span>
+                            )}
+                            <span className="font-mono text-[#d0d6e3]">
+                              {g.source}
+                            </span>
+                            <span className="mx-1 text-[#687286]">→</span>
+                            <span className="text-[#e2c275]">{g.th_tts}</span>
+                          </span>
+                        ))}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </section>

@@ -84,12 +84,10 @@ export async function POST(req: NextRequest) {
 - NO slow greetings. Hit the hook in the first 2-3 seconds.
 - Use ellipses (...) and em-dashes (—) for natural ElevenLabs rhythm and dramatic emphasis.`;
 
-    const includeV3Tags =
-      body.includeV3Tags ??
-      body.channelConfig?.voiceProfile.defaultModel === "eleven_v3";
+    const includeV3Tags = body.includeV3Tags !== false;
 
     const v3TagSection = includeV3Tags
-      ? `\n\n${buildGeminiV3TagPromptBlock(format)}`
+      ? `\n\n${buildGeminiV3TagPromptBlock(format, body.toneStyle)}`
       : `\n\n- Do NOT include bracketed audio tags like [excited] or [pause] in the spoken text (target model is standard multilingual TTS).`;
 
     const systemInstruction = `You are an elite gaming YouTube / TikTok / Shorts voiceover scriptwriter optimizing scripts specifically for ElevenLabs Text-to-Speech.

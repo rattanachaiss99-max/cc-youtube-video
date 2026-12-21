@@ -101,17 +101,80 @@ export const ELEVENLABS_V3_TAG_CATEGORIES: ElevenLabsTagCategory[] = [
   },
 ];
 
-export function buildGeminiV3TagPromptBlock(format: "short" | "long"): string {
+export function getRecommendedTagsForTone(toneStyle?: string): string[] {
+  const t = (toneStyle || "").toLowerCase();
+  if (
+    t.includes("นักสืบ") ||
+    t.includes("ลึกลับ") ||
+    t.includes("detective") ||
+    t.includes("mystery") ||
+    t.includes("lore")
+  ) {
+    return [
+      "[whispering]",
+      "[slowly]",
+      "[menacing]",
+      "[gasping]",
+      "[pause]",
+      "[heartbeat]",
+      "[rain falling]",
+      "[echoing]",
+    ];
+  }
+  if (
+    t.includes("เล่าข่าว") ||
+    t.includes("รีวิว") ||
+    t.includes("สนุก") ||
+    t.includes("เป็นกันเอง") ||
+    t.includes("casual") ||
+    t.includes("review")
+  ) {
+    return [
+      "[playful]",
+      "[chuckling]",
+      "[sighing]",
+      "[excited]",
+      "[drum roll]",
+      "[pause]",
+    ];
+  }
+  if (
+    !t ||
+    t.includes("ไกด์") ||
+    t.includes("กระชับ") ||
+    t.includes("ฉับไว") ||
+    t.includes("guide") ||
+    t.includes("fast-paced")
+  ) {
+    return [
+      "[excited]",
+      "[pause]",
+      "[chuckling]",
+      "[playful]",
+      "[sighing]",
+    ];
+  }
+  // Custom tone: balanced general picks
+  return ["[excited]", "[pause]", "[whispering]", "[chuckling]", "[slowly]"];
+}
+
+export function buildGeminiV3TagPromptBlock(
+  format: "short" | "long",
+  toneStyle?: string
+): string {
   const maxTags = format === "short" ? "3 to 5" : "8 to 12";
   const lines = ELEVENLABS_V3_TAG_CATEGORIES.map(
     (cat) => `- ${cat.label}: ${cat.tags.map((t) => t.tag).join(", ")}`
   ).join("\n");
+  const recommended = getRecommendedTagsForTone(toneStyle);
+  const toneMatchLine = toneStyle?.trim()
+    ? `- Tone-matched priority picks for "${toneStyle.trim()}": ${recommended.join(", ")} (favor tags that reinforce this exact tone, or pick closer matches from the official list above).`
+    : `- Prioritize these versatile picks: ${recommended.join(", ")}.`;
 
   return `ELEVENLABS V3 AUDIO TAGS (ENABLED):
 - Sprinkle ${maxTags} expressive audio tags strategically across the script (never spam tags on every sentence).
 - You MUST ONLY use tags from this EXACT official list (do NOT invent any other bracketed tags):
 ${lines}
 - Placement rule: Put emotion/delivery tags right before the sentence with a space after (e.g. "[excited] เพิ่งเริ่มเล่น..."). Put sound effect tags like [heartbeat] or [rain falling] cleanly separated by a space or newline so Thai speech stays crisp.
-- Good gamer guide picks: [excited], [pause], [sighing], [chuckling], [playful], [drum roll].
-- Good mystery/lore picks: [whispering], [slowly], [softly], [menacing], [gasping], [heartbeat], [rain falling], [echoing].`;
+${toneMatchLine}`;
 }

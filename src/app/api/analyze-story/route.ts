@@ -56,6 +56,7 @@ export async function POST(req: NextRequest) {
       factsMarkdown?: string;
       existingGlossaryTerms?: string[];
       analysisMode?: AnalysisMode;
+      toneStyle?: string;
       apiKey?: string;
     };
 
@@ -98,6 +99,9 @@ export async function POST(req: NextRequest) {
     const truncatedTranscript = transcript.slice(0, 32000);
     const truncatedFacts = (body.factsMarkdown ?? "").slice(0, 6000);
     const existingTerms = (body.existingGlossaryTerms ?? []).slice(0, 120);
+    const toneStyle =
+      body.toneStyle?.trim() ||
+      "เกมเมอร์สายไกด์ กระชับ ฉับไว เข้าประเด็นเร็ว (Fast-paced Gamer Guide)";
 
     // Fetch clean video title & channel via lightweight oEmbed (no caption scraping)
     let resolvedTitle = body.videoTitle?.trim() || "";
@@ -126,7 +130,7 @@ MULTIMODAL VIDEO + AUDIO INSTRUCTIONS (CRITICAL):
 2. Key visual & audio moments with timestamps.
 3. Retention breakdown (why the reference works: hooks, open loops, pacing).
 4. New game-specific proper nouns/terms not already in the existing glossary (with accurate Thai phonetic TTS reading for ElevenLabs).
-5. Four distinct, original, non-plagiarized spin-off episode ideas tailored for the creator's fast-paced gamer guide / detective storytelling channel.
+5. Four distinct, original, non-plagiarized spin-off episode ideas tailored to the requested script tone: "${toneStyle}".
 ${multimodalExtraInstructions}
 
 CRITICAL RULES:
@@ -143,6 +147,7 @@ CRITICAL RULES:
         : "FAST (Subtitle/Transcript Only)"
     }
 Game: ${gameName}
+Target Script Tone: ${toneStyle}
 Reference Video Title: ${resolvedTitle || "Unknown"}
 Reference URL: ${canonicalYt || body.videoUrl || "N/A"}
 
