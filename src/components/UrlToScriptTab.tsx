@@ -121,11 +121,8 @@ export default function UrlToScriptTab({
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [generatedIdeaKeys, setGeneratedIdeaKeys] = useState<string[]>([]);
+  const [selectedIdeaIndex, setSelectedIdeaIndex] = useState(0);
   const [draftHydratedFor, setDraftHydratedFor] = useState<string | null>(null);
-
-  const [customTitle, setCustomTitle] = useState("");
-  const [customFormat, setCustomFormat] = useState<ScriptFormat>("short");
-  const [customLang, setCustomLang] = useState<ScriptLang>("th");
 
   useEffect(() => {
     try {
@@ -228,6 +225,7 @@ export default function UrlToScriptTab({
     setTranscript("");
     setAnalysis(null);
     setGeneratedIdeaKeys([]);
+    setSelectedIdeaIndex(0);
     setGlossaryAdded(false);
     setShowStoryDetails(false);
     setFactsProposal(null);
@@ -302,6 +300,7 @@ export default function UrlToScriptTab({
       if (data.videoAuthor) setVideoAuthor(data.videoAuthor);
       setAnalysis(data.analysis);
       setShowStoryDetails(false);
+      setSelectedIdeaIndex(0);
       setGeneratedIdeaKeys([]);
       setFactsProposal(null);
       setFactsMergedDone(false);
@@ -980,59 +979,119 @@ export default function UrlToScriptTab({
                 </div>
               )}
 
-              <div className="divide-y divide-white/[0.07]">
-                {analysis.episodeIdeas?.map((idea, idx) => {
-                  const keyTh = `${idea.id}_th`;
-                  const keyEn = `${idea.id}_en`;
-                  const isBusy = generatingKey !== null;
+              {(() => {
+                const ideas = analysis.episodeIdeas ?? [];
+                if (ideas.length === 0) return null;
+                const safeIdx = Math.min(selectedIdeaIndex, ideas.length - 1);
+                const activeIdea = ideas[safeIdx];
+                const keyTh = `${activeIdea.id}_th`;
+                const keyEn = `${activeIdea.id}_en`;
+                const isBusy = generatingKey !== null;
 
-                  return (
-                    <article
-                      key={idea.id || idx}
-                      className="py-5 first:pt-1 last:pb-2"
+                return (
+                  <div>
+                    {/* Compact 01–04 Selector */}
+                    <div
+                      role="tablist"
+                      aria-label="รายการไอเดีย 1 ถึง 4"
+                      className="divide-y divide-white/[0.06] border-y border-white/[0.08]"
                     >
-                      <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-[#8d97ab]">
+                      {ideas.map((idea, idx) => {
+                        const selected = idx === safeIdx;
+                        const hasTh = generatedIdeaKeys.includes(
+                          `${idea.id}_th`
+                        );
+                        const hasEn = generatedIdeaKeys.includes(
+                          `${idea.id}_en`
+                        );
+                        const done = hasTh || hasEn;
+
+                        return (
+                          <button
+                            key={idea.id || idx}
+                            type="button"
+                            role="tab"
+                            aria-selected={selected}
+                            onClick={() => setSelectedIdeaIndex(idx)}
+                            className={`flex w-full items-center gap-3 px-2 py-2.5 text-left transition ${
+                              selected
+                                ? "bg-white/[0.04] text-[#f2f4f8]"
+                                : "text-[#9aa3b5] hover:bg-white/[0.02] hover:text-[#f2f4f8]"
+                            }`}
+                          >
+                            <span
+                              className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${
+                                selected ? "text-[#e2c275]" : "text-[#687286]"
+                              }`}
+                            >
+                              {String(idx + 1).padStart(2, "0")}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                              {idea.titleTh}
+                            </span>
+                            <span className="flex shrink-0 items-center gap-2 text-[11px] text-[#7d879b]">
+                              {done && (
+                                <Check
+                                  className="h-3.5 w-3.5 text-emerald-400"
+                                  aria-label="สร้างสคริปต์แล้ว"
+                                />
+                              )}
+                              <span>
+                                {idea.format === "short" ? "Short" : "Long"}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Single Detail View for Selected Idea */}
+                    <article
+                      role="tabpanel"
+                      className="pt-4"
+                    >
+                      <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-[#8d97ab]">
+                        <span className="font-mono tabular-nums text-[#e2c275]">
+                          {String(safeIdx + 1).padStart(2, "0")}
+                        </span>
+                        <span aria-hidden="true">·</span>
                         <span>
-                          {idea.format === "short"
+                          {activeIdea.format === "short"
                             ? "9:16 Short (40–50s)"
                             : "16:9 YouTube (4–5m)"}
                         </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[#7d879b]">
-                          {idea.blueprintId}
-                        </span>
                       </div>
 
-                      <h4 className="break-words text-base font-semibold text-[#f2f4f8] [overflow-wrap:anywhere]">
-                        {idea.titleTh}
+                      <h4 className="break-words text-base font-semibold leading-snug text-[#f2f4f8] [overflow-wrap:anywhere]">
+                        {activeIdea.titleTh}
                       </h4>
                       <p className="mt-0.5 break-words text-xs text-[#8d97ab] [overflow-wrap:anywhere]">
-                        {idea.titleEn}
+                        {activeIdea.titleEn}
                       </p>
 
-                      <p className="mt-3 break-words rounded-lg bg-[#0e1118] px-3.5 py-2.5 text-xs leading-relaxed text-[#ecd69d] [overflow-wrap:anywhere]">
+                      <p className="mt-3 break-words border-l-2 border-[#e2c275]/75 pl-3 text-xs leading-relaxed text-[#ecd69d] [overflow-wrap:anywhere]">
                         <span className="font-medium text-[#e2c275]">Hook: </span>
-                        {idea.hookIdeaTh}
+                        {activeIdea.hookIdeaTh}
                       </p>
 
-                      <p className="mt-2.5 break-words text-xs leading-relaxed text-[#c5ccda] [overflow-wrap:anywhere]">
-                        {idea.angleSummary}
+                      <p className="mt-3 break-words text-xs leading-relaxed text-[#c5ccda] [overflow-wrap:anywhere]">
+                        {activeIdea.angleSummary}
                       </p>
                       <p className="mt-1 break-words text-xs text-[#7d879b] [overflow-wrap:anywhere]">
-                        จุดขาย: {idea.whyItWorks}
+                        จุดขาย: {activeIdea.whyItWorks}
                       </p>
 
-                      <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+                      <div className="mt-4 flex flex-wrap items-center gap-2.5">
                         <button
                           disabled={isBusy}
                           onClick={() =>
                             handleGenerateScript({
                               key: keyTh,
-                              ideaTitle: idea.titleTh,
-                              ideaAngle: idea.angleSummary,
-                              hookIdea: idea.hookIdeaTh,
-                              format: idea.format,
-                              blueprintId: idea.blueprintId,
+                              ideaTitle: activeIdea.titleTh,
+                              ideaAngle: activeIdea.angleSummary,
+                              hookIdea: activeIdea.hookIdeaTh,
+                              format: activeIdea.format,
+                              blueprintId: activeIdea.blueprintId,
                               lang: "th",
                             })
                           }
@@ -1061,11 +1120,11 @@ export default function UrlToScriptTab({
                           onClick={() =>
                             handleGenerateScript({
                               key: keyEn,
-                              ideaTitle: idea.titleEn,
-                              ideaAngle: idea.angleSummary,
-                              hookIdea: idea.hookIdeaTh,
-                              format: idea.format,
-                              blueprintId: idea.blueprintId,
+                              ideaTitle: activeIdea.titleEn,
+                              ideaAngle: activeIdea.angleSummary,
+                              hookIdea: activeIdea.hookIdeaTh,
+                              format: activeIdea.format,
+                              blueprintId: activeIdea.blueprintId,
                               lang: "en",
                             })
                           }
@@ -1090,62 +1149,9 @@ export default function UrlToScriptTab({
                         </button>
                       </div>
                     </article>
-                  );
-                })}
-              </div>
-
-              {/* Custom Angle Input */}
-              <div className="mt-4 border-t border-white/[0.08] pt-5">
-                <p className="mb-2.5 text-xs font-medium text-[#c5ccda]">
-                  หรือกำหนดมุมเล่าเอง
-                </p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                  <input
-                    type="text"
-                    value={customTitle}
-                    onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="เช่น เจาะลึกความสัมพันธ์ของแฝดนักสืบแบบสั้น"
-                    className="rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-xs text-[#f2f4f8] placeholder-[#687286] outline-none focus:border-[#e2c275]/70 sm:col-span-6"
-                  />
-                  <select
-                    value={customFormat}
-                    onChange={(e) =>
-                      setCustomFormat(e.target.value as ScriptFormat)
-                    }
-                    className="rounded-lg border border-white/10 bg-[#0e1118] px-2.5 py-2 text-xs text-[#f2f4f8] outline-none sm:col-span-2"
-                  >
-                    <option value="short">9:16 สั้น</option>
-                    <option value="long">16:9 ยาว</option>
-                  </select>
-                  <select
-                    value={customLang}
-                    onChange={(e) => setCustomLang(e.target.value as ScriptLang)}
-                    className="rounded-lg border border-white/10 bg-[#0e1118] px-2.5 py-2 text-xs text-[#f2f4f8] outline-none sm:col-span-2"
-                  >
-                    <option value="th">ไทย</option>
-                    <option value="en">อังกฤษ</option>
-                  </select>
-                  <button
-                    disabled={generatingKey !== null || !customTitle.trim()}
-                    onClick={() =>
-                      handleGenerateScript({
-                        key: "custom",
-                        ideaTitle: customTitle.trim(),
-                        ideaAngle: customTitle.trim(),
-                        format: customFormat,
-                        lang: customLang,
-                      })
-                    }
-                    className="inline-flex items-center justify-center rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-[#f2f4f8] transition hover:border-[#e2c275]/60 hover:text-[#e2c275] disabled:opacity-40 sm:col-span-2"
-                  >
-                    {generatingKey === "custom" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      "สร้างเลย"
-                    )}
-                  </button>
-                </div>
-              </div>
+                  </div>
+                );
+              })()}
             </section>
           </div>
         </div>
