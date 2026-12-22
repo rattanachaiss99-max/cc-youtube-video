@@ -11,11 +11,10 @@ import {
   Copy,
   Download,
   Gamepad2,
+  Languages,
   Loader2,
   Mic,
   MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Search,
   Settings2,
@@ -120,13 +119,26 @@ export default function VoiceStudioApp({
   const [openTagPickerBeatId, setOpenTagPickerBeatId] = useState<string | null>(
     null
   );
-  const [collapsedBeatIds, setCollapsedBeatIds] = useState<
+  const [expandedBeatIds, setExpandedBeatIds] = useState<
     Record<string, boolean>
   >({});
   const [expandedBeatCueIds, setExpandedBeatCueIds] = useState<
     Record<string, boolean>
   >({});
   const [showOutputDetails, setShowOutputDetails] = useState(false);
+  const [expandedOutputBeatIds, setExpandedOutputBeatIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [expandedOutputContent, setExpandedOutputContent] = useState<
+    Record<"full" | "subtitles" | "cardboard", boolean>
+  >({
+    full: false,
+    subtitles: false,
+    cardboard: false,
+  });
+  const [mobileStudioPane, setMobileStudioPane] = useState<"editor" | "output">(
+    "editor"
+  );
   const beatTextareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>(
     {}
   );
@@ -217,9 +229,20 @@ export default function VoiceStudioApp({
       if (savedProjects) {
         const parsed = JSON.parse(savedProjects) as GameProject[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setProjects(parsed);
-          setSelectedGameSlug(parsed[0].slug);
-          const firstCustom = parsed[0].scripts.find((s) => s.isCustom);
+          const cleaned = parsed.map((proj) => ({
+            ...proj,
+            scripts: Array.isArray(proj.scripts)
+              ? proj.scripts.map((s) => ({
+                  ...s,
+                  title: String(s.title || "")
+                    .replace(/^\[(SHORT|LONG)\]\s*/i, "")
+                    .trim(),
+                }))
+              : [],
+          }));
+          setProjects(cleaned);
+          setSelectedGameSlug(cleaned[0].slug);
+          const firstCustom = cleaned[0].scripts.find((s) => s.isCustom);
           setSelectedScriptId(firstCustom?.id ?? "");
         }
       }
@@ -343,48 +366,26 @@ export default function VoiceStudioApp({
         const over = ttsResult.stats.chars > g.shortMaxCharsTh;
         return {
           over,
-          label: over
-            ? `เกินเกณฑ์คลิปสั้นไทย (${ttsResult.stats.chars.toLocaleString()}/${g.shortMaxCharsTh.toLocaleString()} ตัวอักษร)`
-            : `พอดีเกณฑ์คลิปสั้นไทย (${ttsResult.stats.chars.toLocaleString()}/${g.shortMaxCharsTh.toLocaleString()})`,
+          label: over ? "เกินเกณฑ์คลิปสั้นไทย" : "พอดีเกณฑ์คลิปสั้นไทย",
         };
       }
       const over = ttsResult.stats.words > g.shortMaxWordsEn;
       return {
         over,
-        label: over
-          ? `เกินเกณฑ์คลิปสั้นอังกฤษ (${ttsResult.stats.words}/${g.shortMaxWordsEn} คำ)`
-          : `พอดีเกณฑ์คลิปสั้นอังกฤษ (${ttsResult.stats.words}/${g.shortMaxWordsEn} คำ)`,
+        label: over ? "เกินเกณฑ์คลิปสั้นอังกฤษ" : "พอดีเกณฑ์คลิปสั้นอังกฤษ",
       };
     }
     if (currentScript.lang === "th") {
       return {
         over: false,
-        label: `คลิปยาวไทย (${ttsResult.stats.chars.toLocaleString()}/${g.longTargetCharsTh.toLocaleString()} ตัวอักษรเป้าหมาย)`,
+        label: "คลิปยาวไทย",
       };
     }
     return {
       over: false,
-      label: `คลิปยาวอังกฤษ (${ttsResult.stats.words}/${g.longTargetWordsEn} คำเป้าหมาย)`,
+      label: "คลิปยาวอังกฤษ",
     };
   }, [currentScript, ttsResult, channelConfig]);
-
-  const lockedVoiceSummary = useMemo(() => {
-    if (!currentScript) return "";
-    const vp = channelConfig.voiceProfile;
-    const voiceName =
-      currentScript.lang === "th" ? vp.thVoiceName : vp.enVoiceName;
-    const speed =
-      currentScript.format === "short" ? vp.shortSpeed : vp.longSpeed;
-    const stability =
-      currentScript.format === "short" ? vp.shortStability : vp.longStability;
-    const modelLabel =
-      vp.defaultModel === "eleven_v3"
-        ? "Eleven v3"
-        : vp.defaultModel === "eleven_flash_v2_5"
-        ? "Flash v2.5"
-        : "Multilingual v2";
-    return `${voiceName} · ${modelLabel} · ความเร็ว ${speed} · Stability ${stability}`;
-  }, [currentScript, channelConfig]);
 
   const filteredGlossary = useMemo(() => {
     if (!currentProject) return [];
@@ -506,6 +507,7 @@ export default function VoiceStudioApp({
       ...script,
       beats: [...script.beats, newBeat],
     }));
+    setExpandedBeatIds((prev) => ({ ...prev, [newBeat.id]: true }));
   }
 
   function handleDeleteBeat(beatId: string) {
@@ -812,12 +814,12 @@ export default function VoiceStudioApp({
     <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-[#0b0d12] text-[#f2f4f8]">
       {/* Minimal 3-Zone Top Navigation Bar */}
       <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0b0d12]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-4 sm:px-6">
-          {/* Zone 1: Clean Brand Wordmark */}
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-8 px-4 sm:px-6">
+          {/* Zone 1: Clean Brand Wordmark (Desktop/Tablet only) */}
           <button
             type="button"
             onClick={() => setActiveTab("url")}
-            className="flex h-14 shrink-0 items-center gap-2.5 whitespace-nowrap text-left"
+            className="hidden h-14 shrink-0 items-center gap-2.5 whitespace-nowrap text-left md:flex"
           >
             <Mic className="h-4 w-4 text-[#e2c275]" />
             <span className="text-[15px] font-semibold tracking-tight text-[#f2f4f8]">
@@ -853,8 +855,8 @@ export default function VoiceStudioApp({
           </nav>
 
           {/* Zone 3: Compact Game Selector */}
-          <div className="order-2 flex shrink-0 items-center gap-1.5 md:order-3">
-            <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#11141c] px-2.5 py-1.5">
+          <div className="order-2 flex w-full shrink-0 items-center justify-between gap-1.5 py-2.5 md:order-3 md:w-auto md:justify-end md:py-0">
+            <div className="flex min-w-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[#11141c] px-2.5 py-1.5">
               <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-[#8d97ab]" />
               <select
                 aria-label="เลือกเกม"
@@ -867,7 +869,7 @@ export default function VoiceStudioApp({
                     proj?.scripts.find((s) => s.isCustom)?.id ?? ""
                   );
                 }}
-                className="max-w-[140px] truncate bg-transparent text-xs font-medium text-[#f2f4f8] outline-none sm:max-w-[180px]"
+                className="max-w-[180px] truncate bg-transparent text-xs font-medium text-[#f2f4f8] outline-none sm:max-w-[200px]"
               >
                 {projects.map((p) => (
                   <option
@@ -880,6 +882,7 @@ export default function VoiceStudioApp({
                 ))}
               </select>
             </div>
+            <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => setShowNewGameForm(true)}
@@ -976,6 +979,7 @@ export default function VoiceStudioApp({
                   </button>
                 </div>
               )}
+            </div>
             </div>
           </div>
         </div>
@@ -1088,14 +1092,52 @@ export default function VoiceStudioApp({
         {/* TAB 2: SCRIPT & VOICE STUDIO */}
         {activeTab === "studio" && (
           <div className="flex flex-col gap-5">
+            {/* Shared Page Heading + Plain Underlined Links (matches URL page) */}
+            <div
+              className={
+                currentScript ? "border-b border-white/[0.08] pb-4" : ""
+              }
+            >
+              <h2 className="text-xl font-semibold tracking-tight text-[#f2f4f8]">
+                สคริปต์ &amp; เสียง
+              </h2>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#9aa3b5]">
+                {currentScript && (
+                  <button
+                    type="button"
+                    onClick={() => setShowLibrary((v) => !v)}
+                    className="whitespace-nowrap tabular-nums underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+                  >
+                    {showLibrary
+                      ? "ซ่อนรายการ"
+                      : `รายการสคริปต์ (${visibleScriptsForGame.length})`}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowBlueprintModal(true)}
+                  className="whitespace-nowrap underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+                >
+                  สร้างใหม่
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("settings")}
+                  className="whitespace-nowrap underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+                >
+                  ตั้งค่าเสียง
+                </button>
+              </div>
+            </div>
+
             {!currentScript ? (
-              /* Focused Empty State — single primary action, zero duplicate toolbar */
+              /* Focused Empty State — single primary CTA */
               <div className="mx-auto my-8 flex w-full max-w-lg flex-col items-center px-6 py-14 text-center">
-                <h2 className="text-xl font-semibold tracking-tight text-[#f2f4f8]">
+                <h3 className="text-lg font-semibold tracking-tight text-[#f2f4f8]">
                   ยังไม่มีสคริปต์ในโปรเจกต์นี้
-                </h2>
+                </h3>
                 <p className="mt-2.5 text-sm leading-relaxed text-[#9aa3b5]">
-                  วางลิงก์ YouTube เพื่อสร้างสคริปต์ชุดแรก หรือเริ่มจากแม่พิมพ์เปล่าที่เตรียมโครง Beat ไว้แล้ว
+                  วางลิงก์ YouTube เพื่อสร้างสคริปต์ชุดแรก หรือกดสร้างใหม่ด้านบนเพื่อเริ่มจากแม่พิมพ์เปล่า
                 </p>
                 <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                   <button
@@ -1106,71 +1148,49 @@ export default function VoiceStudioApp({
                     ไปสร้างจาก URL
                     <ArrowRight className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowBlueprintModal(true)}
-                    className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-[#c5ccda] transition hover:border-white/25 hover:text-white"
-                  >
-                    สร้างจากแม่พิมพ์เปล่า
-                  </button>
                 </div>
                 {sampleScriptsCount > 0 && (
                   <button
                     type="button"
                     onClick={() => setShowSampleScripts(true)}
-                    className="mt-5 text-xs text-[#8d97ab] underline-offset-4 transition hover:text-[#e2c275] hover:underline"
+                    className="mt-5 text-xs text-[#8d97ab] underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
                   >
-                    เปิดดูสคริปต์ตัวอย่าง ({sampleScriptsCount})
+                    ดูสคริปต์ตัวอย่าง ({sampleScriptsCount})
                   </button>
                 )}
               </div>
             ) : (
               <>
-                {/* Single Clean Studio Toolbar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
-                  <div className="flex flex-wrap items-center gap-4">
-                    <button
-                      type="button"
-                      onClick={() => setShowLibrary((v) => !v)}
-                      className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-[#c5ccda] transition hover:text-[#f2f4f8]"
-                    >
-                      {showLibrary ? (
-                        <>
-                          <PanelLeftClose className="h-4 w-4 text-[#8d97ab]" />
-                          ซ่อนรายการสคริปต์
-                        </>
-                      ) : (
-                        <>
-                          <PanelLeftOpen className="h-4 w-4 text-[#e2c275]" />
-                          รายการสคริปต์
-                          <span className="tabular-nums text-[#8d97ab]">
-                            ({visibleScriptsForGame.length})
-                          </span>
-                        </>
-                      )}
-                    </button>
-
-                    {sampleScriptsCount > 0 && (
-                      <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap text-xs text-[#8d97ab] hover:text-[#c5ccda]">
-                        <input
-                          type="checkbox"
-                          checked={showSampleScripts}
-                          onChange={(e) => setShowSampleScripts(e.target.checked)}
-                          className="accent-[#e2c275]"
-                        />
-                        แสดงสคริปต์ตัวอย่าง ({sampleScriptsCount})
-                      </label>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowBlueprintModal(true)}
-                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/12 bg-white/[0.03] px-3.5 py-1.5 text-xs font-medium text-[#e4e8f0] transition hover:border-[#e2c275]/50 hover:text-[#e2c275]"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    สคริปต์ใหม่
-                  </button>
+                {/* Mobile-only pane switcher so users jump straight to copy/export without long scroll */}
+                <div
+                  role="tablist"
+                  aria-label="สลับมุมมองสคริปต์"
+                  className="grid grid-cols-2 gap-1 rounded-xl bg-[#11141c] p-1 ring-1 ring-white/[0.08] lg:hidden"
+                >
+                  {(
+                    [
+                      { id: "editor", label: "แก้ไขบท" },
+                      { id: "output", label: "ผลลัพธ์ & คัดลอก" },
+                    ] as const
+                  ).map((pane) => {
+                    const active = mobileStudioPane === pane.id;
+                    return (
+                      <button
+                        key={pane.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setMobileStudioPane(pane.id)}
+                        className={`whitespace-nowrap rounded-lg py-2 text-xs font-medium transition ${
+                          active
+                            ? "bg-[#1b2030] text-[#f2f4f8] shadow-sm"
+                            : "text-[#8d97ab] hover:text-[#c5ccda]"
+                        }`}
+                      >
+                        {pane.label}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* 2- or 3-Column Studio Workspace */}
@@ -1207,6 +1227,30 @@ export default function VoiceStudioApp({
                         </select>
                       </div>
 
+                      {sampleScriptsCount > 0 && (
+                        <label className="flex cursor-pointer items-center gap-2 px-1 text-xs text-[#8d97ab] transition hover:text-[#c5ccda]">
+                          <input
+                            type="checkbox"
+                            checked={showSampleScripts}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setShowSampleScripts(checked);
+                              if (
+                                !checked &&
+                                currentProject &&
+                                !currentProject.scripts.some((s) => s.isCustom)
+                              ) {
+                                setShowLibrary(false);
+                              }
+                            }}
+                            className="accent-[#e2c275]"
+                          />
+                          <span className="tabular-nums">
+                            รวมสคริปต์ตัวอย่าง ({sampleScriptsCount})
+                          </span>
+                        </label>
+                      )}
+
                       <div className="flex max-h-[68vh] flex-col divide-y divide-white/[0.06] overflow-y-auto pr-1">
                         {filteredScripts.map((script) => {
                           const isSelected = currentScript?.id === script.id;
@@ -1237,7 +1281,14 @@ export default function VoiceStudioApp({
                                 <span className="truncate">
                                   {script.lang.toUpperCase()} ·{" "}
                                   {script.format === "short" ? "9:16" : "16:9"}
-                                  {!script.isCustom && " · ตัวอย่าง"}
+                                  <span className="mx-1.5 text-[#4e5769]" aria-hidden="true">
+                                    ·
+                                  </span>
+                                  {script.isCustom ? (
+                                    <span className="text-[#e2c275]">สร้างเอง</span>
+                                  ) : (
+                                    <span className="text-[#8d97ab]">ตัวอย่าง</span>
+                                  )}
                                 </span>
                                 <button
                                   type="button"
@@ -1282,12 +1333,23 @@ export default function VoiceStudioApp({
 
                   {/* CENTER: Script Beat Editor */}
                   <section
-                    className={`flex min-w-0 flex-col gap-4 ${
+                    className={`${
+                      mobileStudioPane === "editor" ? "flex" : "hidden"
+                    } min-w-0 flex-col gap-4 lg:flex ${
                       showLibrary ? "lg:col-span-5" : "lg:col-span-7"
                     }`}
                   >
                     {/* Script Title & Quiet Meta/Controls Header */}
                     <div className="border-b border-white/[0.08] pb-3.5">
+                      <p
+                        className={`mb-1 text-xs font-medium ${
+                          currentScript.isCustom
+                            ? "text-[#e2c275]"
+                            : "text-[#8d97ab]"
+                        }`}
+                      >
+                        {currentScript.isCustom ? "สร้างเอง" : "ตัวอย่าง"}
+                      </p>
                       <AutoResizeTextarea
                         minRows={1}
                         aria-label="ชื่อสคริปต์"
@@ -1301,93 +1363,49 @@ export default function VoiceStudioApp({
                         className="w-full rounded-lg border border-transparent bg-transparent py-0.5 text-lg font-semibold leading-snug text-[#f2f4f8] outline-none transition hover:border-white/10 focus:border-[#e2c275]/50 focus:bg-[#11141c] focus:px-2"
                       />
 
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <select
-                            aria-label="ภาษาของสคริปต์"
-                            value={currentScript.lang}
-                            onChange={(e) =>
-                              updateCurrentScript((s) => ({
-                                ...s,
-                                lang: e.target.value as ScriptLang,
-                              }))
-                            }
-                            className="rounded-md border border-white/10 bg-[#11141c] px-2 py-1 text-xs font-medium text-[#e4e8f0] outline-none focus:border-[#e2c275]/50"
-                          >
-                            <option value="th">ไทย (TH)</option>
-                            <option value="en">อังกฤษ (EN)</option>
-                          </select>
-                          <select
-                            aria-label="รูปแบบวิดีโอ"
-                            value={currentScript.format}
-                            onChange={(e) =>
-                              updateCurrentScript((s) => ({
-                                ...s,
-                                format: e.target.value as ScriptFormat,
-                              }))
-                            }
-                            className="rounded-md border border-white/10 bg-[#11141c] px-2 py-1 text-xs font-medium text-[#e4e8f0] outline-none focus:border-[#e2c275]/50"
-                          >
-                            <option value="short">9:16 สั้น</option>
-                            <option value="long">16:9 ยาว</option>
-                          </select>
-                        </div>
+                      <div className="mt-2 flex items-center justify-between gap-3 text-xs">
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#9aa3b5]">
+                          <Languages className="h-3.5 w-3.5 shrink-0 text-[#8d97ab]" />
+                          <span>
+                            {currentScript.lang === "th" ? "ไทย" : "อังกฤษ"}
+                          </span>
+                        </span>
 
-                        <div className="flex items-center gap-3 text-xs">
-                          {currentScript.beats.length > 1 && (() => {
-                            const allCollapsed = currentScript.beats.every(
-                              (b) => collapsedBeatIds[b.id]
-                            );
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const next: Record<string, boolean> = {};
-                                  if (!allCollapsed) {
-                                    for (const b of currentScript.beats) {
-                                      next[b.id] = true;
-                                    }
+                        {currentScript.beats.length > 1 && (() => {
+                          const allExpanded = currentScript.beats.every(
+                            (b) => expandedBeatIds[b.id]
+                          );
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next: Record<string, boolean> = {};
+                                if (!allExpanded) {
+                                  for (const b of currentScript.beats) {
+                                    next[b.id] = true;
                                   }
-                                  setCollapsedBeatIds(next);
-                                }}
-                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-[#9aa3b5] transition hover:text-[#e2c275]"
-                              >
-                                <ChevronDown
-                                  className={`h-3.5 w-3.5 transition-transform ${
-                                    allCollapsed ? "-rotate-90" : "rotate-180"
-                                  }`}
-                                />
-                                {allCollapsed ? "ขยายทุกท่อน" : "ยุบทุกท่อน"}
-                              </button>
-                            );
-                          })()}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadTextFile(
-                                `${currentScript.id}.md`,
-                                serializeScriptToMarkdown(currentScript),
-                                "text/markdown;charset=utf-8"
-                              )
-                            }
-                            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-[#9aa3b5] transition hover:text-[#f2f4f8]"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                            .md
-                          </button>
-                        </div>
+                                }
+                                setExpandedBeatIds(next);
+                              }}
+                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-[#9aa3b5] transition hover:text-[#e2c275]"
+                            >
+                              <ChevronDown
+                                className={`h-3.5 w-3.5 transition-transform ${
+                                  allExpanded ? "rotate-180" : "-rotate-90"
+                                }`}
+                              />
+                              {allExpanded ? "ยุบทุกท่อน" : "ขยายทุกท่อน"}
+                            </button>
+                          );
+                        })()}
                       </div>
-
-                      <p className="mt-2 truncate text-xs text-[#7d879b]">
-                        {lockedVoiceSummary}
-                      </p>
                     </div>
 
                     {/* Beats List */}
                     <div className="flex min-w-0 flex-col gap-3">
                       {currentScript.beats.map((beat, idx) => {
                         const convertedBeat = ttsResult?.beats[idx];
-                        const isCollapsed = Boolean(collapsedBeatIds[beat.id]);
+                        const isCollapsed = !expandedBeatIds[beat.id];
                         const isCueExpanded = Boolean(
                           expandedBeatCueIds[beat.id]
                         );
@@ -1395,9 +1413,36 @@ export default function VoiceStudioApp({
                         const hasOnScreen = Boolean(beat.onScreen.trim());
                         const cueCount =
                           (hasVisual ? 1 : 0) + (hasOnScreen ? 1 : 0);
-                        const spokenSnippet = beat.spoken
-                          .replace(/\s+/g, " ")
-                          .trim();
+
+                        if (isCollapsed) {
+                          return (
+                            <button
+                              key={beat.id}
+                              type="button"
+                              aria-expanded={false}
+                              onClick={() =>
+                                setExpandedBeatIds((prev) => ({
+                                  ...prev,
+                                  [beat.id]: true,
+                                }))
+                              }
+                              className="flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#11141c] px-4 py-3 text-left transition hover:border-white/15 hover:bg-[#151925]"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-semibold text-[#e2c275]">
+                                  {beat.heading}
+                                </span>
+                                {convertedBeat && (
+                                  <span className="mt-0.5 block tabular-nums text-xs text-[#8d97ab]">
+                                    {convertedBeat.stats.chars.toLocaleString()}{" "}
+                                    ตัวอักษร · {convertedBeat.stats.formattedRange}
+                                  </span>
+                                )}
+                              </div>
+                              <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-[#8d97ab]" />
+                            </button>
+                          );
+                        }
 
                         return (
                           <div
@@ -1421,25 +1466,17 @@ export default function VoiceStudioApp({
                               />
                               <button
                                 type="button"
-                                aria-expanded={!isCollapsed}
-                                aria-label={
-                                  isCollapsed
-                                    ? `ขยายท่อน ${beat.heading}`
-                                    : `ยุบท่อน ${beat.heading}`
-                                }
+                                aria-expanded={true}
+                                aria-label={`ยุบท่อน ${beat.heading}`}
                                 onClick={() =>
-                                  setCollapsedBeatIds((prev) => ({
+                                  setExpandedBeatIds((prev) => ({
                                     ...prev,
-                                    [beat.id]: !prev[beat.id],
+                                    [beat.id]: false,
                                   }))
                                 }
                                 className="shrink-0 rounded-md p-1 text-[#8d97ab] transition hover:bg-white/[0.05] hover:text-[#e2c275]"
                               >
-                                <ChevronDown
-                                  className={`h-4 w-4 transition-transform ${
-                                    isCollapsed ? "-rotate-90" : ""
-                                  }`}
-                                />
+                                <ChevronDown className="h-4 w-4 transition-transform" />
                               </button>
                             </div>
 
@@ -1451,24 +1488,22 @@ export default function VoiceStudioApp({
                                   : ""}
                               </span>
                               <div className="flex items-center gap-3">
-                                {!isCollapsed && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setOpenTagPickerBeatId((prev) =>
-                                        prev === beat.id ? null : beat.id
-                                      )
-                                    }
-                                    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap transition ${
-                                      openTagPickerBeatId === beat.id
-                                        ? "font-medium text-[#e2c275]"
-                                        : "hover:text-[#f2f4f8]"
-                                    }`}
-                                  >
-                                    <SmilePlus className="h-3.5 w-3.5" />
-                                    แท็ก v3
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setOpenTagPickerBeatId((prev) =>
+                                      prev === beat.id ? null : beat.id
+                                    )
+                                  }
+                                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap transition ${
+                                    openTagPickerBeatId === beat.id
+                                      ? "font-medium text-[#e2c275]"
+                                      : "hover:text-[#f2f4f8]"
+                                  }`}
+                                >
+                                  <SmilePlus className="h-3.5 w-3.5" />
+                                  แท็ก v3
+                                </button>
                                 {convertedBeat && (
                                   <button
                                     type="button"
@@ -1508,21 +1543,7 @@ export default function VoiceStudioApp({
                               </div>
                             </div>
 
-                            {isCollapsed ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCollapsedBeatIds((prev) => ({
-                                    ...prev,
-                                    [beat.id]: false,
-                                  }))
-                                }
-                                className="mt-2 block w-full truncate text-left text-xs leading-relaxed text-[#9aa3b5] transition hover:text-[#f2f4f8]"
-                              >
-                                {spokenSnippet || "ยังไม่มีบทพูดในท่อนนี้"}
-                              </button>
-                            ) : (
-                              <>
+                            <>
                                 <AutoResizeTextarea
                                   ref={(el) => {
                                     beatTextareaRefs.current[beat.id] = el;
@@ -1642,7 +1663,6 @@ export default function VoiceStudioApp({
                                   )}
                                 </div>
                               </>
-                            )}
                           </div>
                         );
                       })}
@@ -1655,108 +1675,134 @@ export default function VoiceStudioApp({
                         <Plus className="h-4 w-4" />
                         เพิ่มท่อนใหม่
                       </button>
+
+                      <div className="flex justify-center pt-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadTextFile(
+                              `${currentScript.id}.md`,
+                              serializeScriptToMarkdown(currentScript),
+                              "text/markdown;charset=utf-8"
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 text-xs text-[#8d97ab] underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          ดาวน์โหลดทั้งเรื่อง (.md)
+                        </button>
+                      </div>
                     </div>
                   </section>
 
                   {/* RIGHT: Live ElevenLabs & Cardboard Output Panel */}
                   <aside
-                    className={`min-w-0 lg:sticky lg:top-[76px] ${
+                    className={`${
+                      mobileStudioPane === "output" ? "block" : "hidden"
+                    } min-w-0 lg:sticky lg:top-[76px] lg:block ${
                       showLibrary ? "lg:col-span-4" : "lg:col-span-5"
                     }`}
                   >
                     {ttsResult && (
-                      <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-white/[0.08] bg-[#11141c] p-5">
+                      <div className="flex min-w-0 flex-col gap-4 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#11141c] lg:p-5">
                         {/* Single-Line Compact Stats */}
-                        <div>
-                          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-sm tabular-nums">
-                            <span className="font-semibold text-[#f2f4f8]">
-                              {ttsResult.stats.chars.toLocaleString()}{" "}
-                              <span className="text-xs font-normal text-[#8d97ab]">
-                                ตัวอักษร
-                              </span>
-                            </span>
-                            <span className="text-[#4e5769]" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="font-medium text-[#e4e8f0]">
-                              {ttsResult.stats.formattedRange}
-                            </span>
-                            <span className="text-[#4e5769]" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="text-xs text-[#8d97ab]">
-                              แปลงคำศัพท์ {ttsResult.appliedTerms.length} คำ
-                            </span>
+                        <div className="flex items-center justify-between gap-2 text-sm tabular-nums">
+                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                            {outputTab === "subtitles" && subtitleResult ? (
+                              <>
+                                <span className="font-semibold text-[#f2f4f8]">
+                                  {subtitleResult.cues.length}{" "}
+                                  <span className="text-xs font-normal text-[#8d97ab]">
+                                    บรรทัด
+                                  </span>
+                                </span>
+                                <span
+                                  className="text-[#4e5769]"
+                                  aria-hidden="true"
+                                >
+                                  ·
+                                </span>
+                                <span className="font-medium text-[#e4e8f0]">
+                                  {ttsResult.stats.formattedRange}
+                                </span>
+                              </>
+                            ) : outputTab === "cardboard" ? (
+                              <>
+                                <span className="font-semibold text-[#f2f4f8]">
+                                  Prompt ตัดต่อ
+                                </span>
+                                <span
+                                  className="text-[#4e5769]"
+                                  aria-hidden="true"
+                                >
+                                  ·
+                                </span>
+                                <span className="font-medium text-[#e4e8f0]">
+                                  {ttsResult.stats.formattedRange}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="font-semibold text-[#f2f4f8]">
+                                  {ttsResult.stats.chars.toLocaleString()}{" "}
+                                  <span className="text-xs font-normal text-[#8d97ab]">
+                                    ตัวอักษร
+                                  </span>
+                                </span>
+                                <span
+                                  className="text-[#4e5769]"
+                                  aria-hidden="true"
+                                >
+                                  ·
+                                </span>
+                                <span className="font-medium text-[#e4e8f0]">
+                                  {ttsResult.stats.formattedRange}
+                                </span>
+                              </>
+                            )}
                           </div>
 
-                          {guardrailCheck && (
-                            <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-                              <span
-                                className={`inline-flex items-center gap-1.5 ${
-                                  guardrailCheck.over
-                                    ? "text-amber-300"
-                                    : "text-[#8d97ab]"
-                                }`}
-                              >
-                                {guardrailCheck.over && (
-                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                                )}
-                                <span>{guardrailCheck.label}</span>
-                              </span>
+                          {guardrailCheck?.over &&
+                            (outputTab === "full" || outputTab === "beats") && (
                               <button
                                 type="button"
                                 onClick={() => setActiveTab("settings")}
-                                className="shrink-0 text-[#9aa3b5] underline-offset-4 hover:text-[#e2c275] hover:underline"
+                                title={`${guardrailCheck.label} — แตะเพื่อแก้เกณฑ์`}
+                                aria-label={`${guardrailCheck.label} แก้เกณฑ์`}
+                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-amber-300 underline-offset-4 transition hover:underline"
                               >
-                                แก้เกณฑ์
+                                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                                <span>เกินเกณฑ์</span>
                               </button>
-                            </div>
-                          )}
+                            )}
                         </div>
 
-                        {/* Output Mode Underline Tabs */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08]">
-                          <div className="flex items-center gap-4">
-                            {(
-                              [
-                                { id: "full", label: "เต็มเรื่อง" },
-                                { id: "beats", label: "ทีละท่อน" },
-                                { id: "subtitles", label: "ซับไตเติ้ล" },
-                                { id: "cardboard", label: "Cardboard" },
-                              ] as const
-                            ).map((t) => (
-                              <button
-                                key={t.id}
-                                type="button"
-                                onClick={() => setOutputTab(t.id)}
-                                className={`relative whitespace-nowrap pb-2.5 text-xs font-medium transition ${
-                                  outputTab === t.id
-                                    ? "text-[#f2f4f8]"
-                                    : "text-[#8d97ab] hover:text-[#c5ccda]"
-                                }`}
-                              >
-                                {t.label}
-                                {outputTab === t.id && (
-                                  <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#e2c275]" />
-                                )}
-                              </button>
-                            ))}
-                          </div>
-
-                          {outputTab !== "cardboard" &&
-                            outputTab !== "subtitles" && (
-                              <label className="flex cursor-pointer items-center gap-1.5 pb-2.5 text-xs text-[#8d97ab] hover:text-[#c5ccda]">
-                                <input
-                                  type="checkbox"
-                                  checked={keepV3Tags}
-                                  onChange={(e) =>
-                                    setKeepV3Tags(e.target.checked)
-                                  }
-                                  className="accent-[#e2c275]"
-                                />
-                                เก็บแท็ก v3
-                              </label>
-                            )}
+                        {/* Output Mode Underline Tabs (Always Single Row) */}
+                        <div className="flex items-center gap-5 overflow-x-auto border-b border-white/[0.08]">
+                          {(
+                            [
+                              { id: "full", label: "เต็มเรื่อง" },
+                              { id: "beats", label: "ทีละท่อน" },
+                              { id: "subtitles", label: "ซับไตเติ้ล" },
+                              { id: "cardboard", label: "Cardboard" },
+                            ] as const
+                          ).map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => setOutputTab(t.id)}
+                              className={`relative shrink-0 whitespace-nowrap pb-2.5 text-xs font-medium transition ${
+                                outputTab === t.id
+                                  ? "text-[#f2f4f8]"
+                                  : "text-[#8d97ab] hover:text-[#c5ccda]"
+                              }`}
+                            >
+                              {t.label}
+                              {outputTab === t.id && (
+                                <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#e2c275]" />
+                              )}
+                            </button>
+                          ))}
                         </div>
 
                         {/* Output: Full ElevenLabs */}
@@ -1803,16 +1849,78 @@ export default function VoiceStudioApp({
                               </button>
                             </div>
 
-                            <div className="max-h-[52vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-xl bg-[#0e1118] p-4 text-sm leading-relaxed text-[#f2f4f8] ring-1 ring-white/[0.05] [overflow-wrap:anywhere]">
-                              {ttsResult.fullText || (
-                                <span className="text-[#7d879b]">
-                                  เริ่มพิมพ์บทพูดด้านซ้ายเพื่อดูข้อความสำหรับวางใน ElevenLabs
-                                </span>
+                            <div className="flex items-center justify-between gap-3">
+                              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#9aa3b5] transition hover:text-[#e4e8f0]">
+                                <input
+                                  type="checkbox"
+                                  checked={keepV3Tags}
+                                  onChange={(e) =>
+                                    setKeepV3Tags(e.target.checked)
+                                  }
+                                  className="accent-[#e2c275]"
+                                />
+                                เก็บแท็ก v3
+                              </label>
+
+                              {ttsResult.fullText && (
+                                <button
+                                  type="button"
+                                  aria-expanded={expandedOutputContent.full}
+                                  onClick={() =>
+                                    setExpandedOutputContent((prev) => ({
+                                      ...prev,
+                                      full: !prev.full,
+                                    }))
+                                  }
+                                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#9aa3b5] transition hover:text-[#e2c275]"
+                                >
+                                  <ChevronDown
+                                    className={`h-3.5 w-3.5 transition-transform ${
+                                      expandedOutputContent.full
+                                        ? "rotate-180"
+                                        : "-rotate-90"
+                                    }`}
+                                  />
+                                  {expandedOutputContent.full
+                                    ? "ซ่อนเนื้อหา"
+                                    : "ดูเนื้อหาทั้งหมด"}
+                                </button>
                               )}
                             </div>
 
+                            {ttsResult.fullText ? (
+                              expandedOutputContent.full ? (
+                                <div className="overflow-x-hidden whitespace-pre-wrap break-words rounded-xl bg-[#0e1118] p-3.5 text-sm leading-relaxed text-[#f2f4f8] ring-1 ring-white/[0.06] [overflow-wrap:anywhere] sm:p-4 lg:max-h-[52vh] lg:overflow-y-auto">
+                                  {ttsResult.fullText}
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedOutputContent((prev) => ({
+                                      ...prev,
+                                      full: true,
+                                    }))
+                                  }
+                                  className="block w-full rounded-xl bg-[#0e1118] p-3.5 text-left ring-1 ring-white/[0.06] transition hover:ring-white/[0.14] sm:p-4"
+                                >
+                                  <p className="line-clamp-3 break-words text-sm leading-relaxed text-[#c5ccda] [overflow-wrap:anywhere]">
+                                    {ttsResult.fullText}
+                                  </p>
+                                  <span className="mt-2 block text-[11px] font-medium text-[#8d97ab]">
+                                    แตะเพื่อขยายเนื้อหาทั้งหมด
+                                  </span>
+                                </button>
+                              )
+                            ) : (
+                              <div className="rounded-xl bg-[#0e1118] p-3.5 text-sm leading-relaxed text-[#7d879b] ring-1 ring-white/[0.06] sm:p-4">
+                                เริ่มพิมพ์บทพูดด้านซ้ายเพื่อดูข้อความสำหรับวางใน ElevenLabs
+                              </div>
+                            )}
+
                             {(ttsResult.detectedV3Tags.length > 0 ||
-                              ttsResult.appliedTerms.length > 0) && (
+                              ttsResult.appliedTerms.length > 0 ||
+                              (guardrailCheck && !guardrailCheck.over)) && (
                               <div className="border-t border-white/[0.06] pt-3">
                                 <button
                                   type="button"
@@ -1837,6 +1945,9 @@ export default function VoiceStudioApp({
                                           ttsResult.detectedV3Tags.length > 0
                                             ? `แท็ก v3 ${ttsResult.detectedV3Tags.length} ตัว`
                                             : null,
+                                          guardrailCheck && !guardrailCheck.over
+                                            ? guardrailCheck.label
+                                            : null,
                                         ]
                                           .filter(Boolean)
                                           .join(" · ")}
@@ -1854,6 +1965,21 @@ export default function VoiceStudioApp({
 
                                 {showOutputDetails && (
                                   <div className="mt-3 flex flex-col gap-3">
+                                    {guardrailCheck && !guardrailCheck.over && (
+                                      <div className="flex items-center justify-between gap-2 text-xs text-[#8d97ab]">
+                                        <span>{guardrailCheck.label}</span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setActiveTab("settings")
+                                          }
+                                          className="shrink-0 text-[#9aa3b5] underline underline-offset-4 hover:text-[#e2c275]"
+                                        >
+                                          แก้เกณฑ์
+                                        </button>
+                                      </div>
+                                    )}
+
                                     {ttsResult.detectedV3Tags.length > 0 && (
                                       <p className="text-xs leading-relaxed text-[#8d97ab]">
                                         <span className="text-[#c5ccda]">
@@ -1907,43 +2033,142 @@ export default function VoiceStudioApp({
 
                         {/* Output: By Beat */}
                         {outputTab === "beats" && (
-                          <div className="flex max-h-[56vh] flex-col divide-y divide-white/[0.06] overflow-y-auto pr-1">
-                            {ttsResult.beats.map((b) => (
-                              <div
-                                key={b.id}
-                                className="py-3.5 first:pt-0 last:pb-0"
-                              >
-                                <div className="mb-1.5 flex items-center justify-between gap-2">
-                                  <span className="min-w-0 break-words text-xs font-semibold text-[#e2c275]">
-                                    {b.heading}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleCopy(b.text, `panel-${b.id}`)
-                                    }
-                                    className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#c5ccda] transition hover:text-[#e2c275]"
+                          <div className="flex flex-col gap-3">
+                            <div className="flex items-center justify-between gap-3">
+                              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#9aa3b5] transition hover:text-[#e4e8f0]">
+                                <input
+                                  type="checkbox"
+                                  checked={keepV3Tags}
+                                  onChange={(e) =>
+                                    setKeepV3Tags(e.target.checked)
+                                  }
+                                  className="accent-[#e2c275]"
+                                />
+                                เก็บแท็ก v3
+                              </label>
+
+                              {ttsResult.beats.length > 1 &&
+                                (() => {
+                                  const allExpanded = ttsResult.beats.every(
+                                    (b) => expandedOutputBeatIds[b.id]
+                                  );
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const next: Record<string, boolean> = {};
+                                        if (!allExpanded) {
+                                          for (const b of ttsResult.beats) {
+                                            next[b.id] = true;
+                                          }
+                                        }
+                                        setExpandedOutputBeatIds(next);
+                                      }}
+                                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#9aa3b5] transition hover:text-[#e2c275]"
+                                    >
+                                      <ChevronDown
+                                        className={`h-3.5 w-3.5 transition-transform ${
+                                          allExpanded
+                                            ? "rotate-180"
+                                            : "-rotate-90"
+                                        }`}
+                                      />
+                                      {allExpanded ? "ยุบทุกท่อน" : "ขยายทุกท่อน"}
+                                    </button>
+                                  );
+                                })()}
+                            </div>
+
+                            <div className="flex flex-col gap-2.5 lg:max-h-[56vh] lg:overflow-y-auto lg:pr-1">
+                              {ttsResult.beats.map((b) => {
+                                const isExpanded =
+                                  Boolean(expandedOutputBeatIds[b.id]);
+                                const isCopied =
+                                  copiedKey === `panel-${b.id}`;
+                                return (
+                                  <div
+                                    key={b.id}
+                                    className="rounded-xl border border-white/[0.08] bg-[#11141c] transition hover:border-white/[0.14] lg:bg-[#0e1118]"
                                   >
-                                    {copiedKey === `panel-${b.id}` ? (
-                                      <>
-                                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                                        คัดลอกแล้ว
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Copy className="h-3.5 w-3.5" />
-                                        <span className="tabular-nums">
-                                          {b.stats.chars}
+                                    <div className="flex items-center justify-between gap-2 px-3.5 py-3">
+                                      <button
+                                        type="button"
+                                        aria-expanded={isExpanded}
+                                        onClick={() =>
+                                          setExpandedOutputBeatIds((prev) => ({
+                                            ...prev,
+                                            [b.id]: !prev[b.id],
+                                          }))
+                                        }
+                                        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                      >
+                                        <ChevronDown
+                                          className={`h-3.5 w-3.5 shrink-0 text-[#8d97ab] transition-transform ${
+                                            isExpanded
+                                              ? "rotate-180 text-[#e2c275]"
+                                              : "-rotate-90"
+                                          }`}
+                                        />
+                                        <span className="truncate text-xs font-semibold text-[#e2c275]">
+                                          {b.heading}
                                         </span>
-                                      </>
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleCopy(b.text, `panel-${b.id}`)
+                                        }
+                                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] font-medium text-[#e4e8f0] transition hover:border-[#e2c275]/50 hover:text-[#e2c275]"
+                                      >
+                                        {isCopied ? (
+                                          <>
+                                            <Check className="h-3 w-3 text-emerald-400" />
+                                            <span>คัดลอกแล้ว</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Copy className="h-3 w-3" />
+                                            <span className="tabular-nums">
+                                              คัดลอก · {b.stats.chars}
+                                            </span>
+                                          </>
+                                        )}
+                                      </button>
+                                    </div>
+
+                                    {isExpanded ? (
+                                      <p className="border-t border-white/[0.06] px-3.5 py-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#f2f4f8] [overflow-wrap:anywhere]">
+                                        {b.text || (
+                                          <span className="text-[#7d879b]">
+                                            ยังไม่มีข้อความในท่อนนี้
+                                          </span>
+                                        )}
+                                      </p>
+                                    ) : (
+                                      b.text && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setExpandedOutputBeatIds(
+                                              (prev) => ({
+                                                ...prev,
+                                                [b.id]: true,
+                                              })
+                                            )
+                                          }
+                                          className="block w-full px-3.5 pb-3 pt-0 text-left"
+                                        >
+                                          <p className="line-clamp-2 break-words pl-5 text-xs leading-relaxed text-[#9aa3b5] [overflow-wrap:anywhere]">
+                                            {b.text}
+                                          </p>
+                                        </button>
+                                      )
                                     )}
-                                  </button>
-                                </div>
-                                <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[#d0d6e3] [overflow-wrap:anywhere]">
-                                  {b.text}
-                                </p>
-                              </div>
-                            ))}
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
                         )}
 
@@ -1994,45 +2219,91 @@ export default function VoiceStudioApp({
                               </button>
                             </div>
 
-                            <div className="max-h-[46vh] divide-y divide-white/[0.05] overflow-y-auto overflow-x-hidden rounded-xl border border-white/[0.08] bg-[#0e1118] px-4 py-2">
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="min-w-0 text-xs leading-relaxed text-[#8d97ab]">
+                                คงคำสะกดจริงและตัด{" "}
+                                <span className="font-mono text-[#c5ccda]">
+                                  [แท็ก]
+                                </span>{" "}
+                                แล้ว
+                              </p>
+
+                              {subtitleResult.cues.length > 2 && (
+                                <button
+                                  type="button"
+                                  aria-expanded={
+                                    expandedOutputContent.subtitles
+                                  }
+                                  onClick={() =>
+                                    setExpandedOutputContent((prev) => ({
+                                      ...prev,
+                                      subtitles: !prev.subtitles,
+                                    }))
+                                  }
+                                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#9aa3b5] transition hover:text-[#e2c275]"
+                                >
+                                  <ChevronDown
+                                    className={`h-3.5 w-3.5 transition-transform ${
+                                      expandedOutputContent.subtitles
+                                        ? "rotate-180"
+                                        : "-rotate-90"
+                                    }`}
+                                  />
+                                  {expandedOutputContent.subtitles
+                                    ? "ซ่อนเนื้อหา"
+                                    : "ดูทั้งหมด"}
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="divide-y divide-white/[0.06] overflow-x-hidden rounded-xl bg-[#0e1118] px-3.5 py-1.5 ring-1 ring-white/[0.06] sm:px-4 lg:max-h-[48vh] lg:overflow-y-auto">
                               {subtitleResult.cues.length === 0 ? (
                                 <p className="py-3 text-xs text-[#7d879b]">
                                   เริ่มพิมพ์บทพูดด้านซ้ายเพื่อสร้างรายการซับไตเติ้ล
                                 </p>
                               ) : (
-                                subtitleResult.cues.map((cue) => (
-                                  <div
-                                    key={cue.index}
-                                    className="py-2.5 first:pt-1.5 last:pb-1.5"
-                                  >
-                                    <div className="mb-0.5 flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums text-[#8d97ab]">
-                                      <span className="text-[#e2c275]">
-                                        {String(cue.index).padStart(2, "0")}
-                                      </span>
-                                      <span>
-                                        {cue.startLabel.slice(3, 8)} →{" "}
-                                        {cue.endLabel.slice(3, 8)}
-                                      </span>
+                                <>
+                                  {(expandedOutputContent.subtitles
+                                    ? subtitleResult.cues
+                                    : subtitleResult.cues.slice(0, 2)
+                                  ).map((cue) => (
+                                    <div
+                                      key={cue.index}
+                                      className="py-2.5 first:pt-2 last:pb-2"
+                                    >
+                                      <div className="mb-0.5 flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums text-[#8d97ab]">
+                                        <span className="text-[#e2c275]">
+                                          {String(cue.index).padStart(2, "0")}
+                                        </span>
+                                        <span>
+                                          {cue.startLabel.slice(3, 8)} →{" "}
+                                          {cue.endLabel.slice(3, 8)}
+                                        </span>
+                                      </div>
+                                      <p className="break-words text-sm leading-snug text-[#f2f4f8] [overflow-wrap:anywhere]">
+                                        {cue.text}
+                                      </p>
                                     </div>
-                                    <p className="break-words text-sm leading-snug text-[#f2f4f8] [overflow-wrap:anywhere]">
-                                      {cue.text}
-                                    </p>
-                                  </div>
-                                ))
+                                  ))}
+                                  {!expandedOutputContent.subtitles &&
+                                    subtitleResult.cues.length > 2 && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedOutputContent((prev) => ({
+                                            ...prev,
+                                            subtitles: true,
+                                          }))
+                                        }
+                                        className="block w-full py-2.5 text-left text-[11px] font-medium text-[#8d97ab] transition hover:text-[#e2c275]"
+                                      >
+                                        แตะเพื่อดูอีก{" "}
+                                        {subtitleResult.cues.length - 2} บรรทัด
+                                      </button>
+                                    )}
+                                </>
                               )}
                             </div>
-
-                            <p className="text-xs leading-relaxed text-[#8d97ab]">
-                              คงคำสะกดจริงตามเกมและตัด{" "}
-                              <span className="font-mono text-[#c5ccda]">
-                                [แท็ก]
-                              </span>{" "}
-                              ออกแล้ว ·{" "}
-                              <span className="tabular-nums text-[#c5ccda]">
-                                {subtitleResult.cues.length} บรรทัด
-                              </span>{" "}
-                              (เวลาประมาณสำหรับนำไปขยับให้ตรงไฟล์เสียงจริง)
-                            </p>
                           </>
                         )}
 
@@ -2058,9 +2329,55 @@ export default function VoiceStudioApp({
                                 </>
                               )}
                             </button>
-                            <pre className="max-h-[48vh] overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-xl border border-white/[0.08] bg-[#0e1118] p-4 font-mono text-xs leading-relaxed text-[#d0d6e3] [overflow-wrap:anywhere]">
-                              {cardboardPrompt}
-                            </pre>
+
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                aria-expanded={expandedOutputContent.cardboard}
+                                onClick={() =>
+                                  setExpandedOutputContent((prev) => ({
+                                    ...prev,
+                                    cardboard: !prev.cardboard,
+                                  }))
+                                }
+                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#9aa3b5] transition hover:text-[#e2c275]"
+                              >
+                                <ChevronDown
+                                  className={`h-3.5 w-3.5 transition-transform ${
+                                    expandedOutputContent.cardboard
+                                      ? "rotate-180"
+                                      : "-rotate-90"
+                                  }`}
+                                />
+                                {expandedOutputContent.cardboard
+                                  ? "ซ่อน Prompt"
+                                  : "ดู Prompt ทั้งหมด"}
+                              </button>
+                            </div>
+
+                            {expandedOutputContent.cardboard ? (
+                              <pre className="overflow-x-hidden whitespace-pre-wrap break-words rounded-xl bg-[#0e1118] p-3.5 font-mono text-xs leading-relaxed text-[#d0d6e3] ring-1 ring-white/[0.06] [overflow-wrap:anywhere] sm:p-4 lg:max-h-[50vh] lg:overflow-y-auto">
+                                {cardboardPrompt}
+                              </pre>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedOutputContent((prev) => ({
+                                    ...prev,
+                                    cardboard: true,
+                                  }))
+                                }
+                                className="block w-full rounded-xl bg-[#0e1118] p-3.5 text-left ring-1 ring-white/[0.06] transition hover:ring-white/[0.14] sm:p-4"
+                              >
+                                <pre className="line-clamp-3 overflow-hidden whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[#9aa3b5] [overflow-wrap:anywhere]">
+                                  {cardboardPrompt}
+                                </pre>
+                                <span className="mt-2 block text-[11px] font-medium text-[#8d97ab]">
+                                  แตะเพื่อขยาย Prompt ทั้งหมด
+                                </span>
+                              </button>
+                            )}
                           </>
                         )}
                       </div>

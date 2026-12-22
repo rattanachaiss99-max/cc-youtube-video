@@ -1,4 +1,4 @@
-# [SHORT] Silver Palace 1.0 Post-Credits Clue: Is Sleeping Beauty Next?
+# Silver Palace 1.0 Post-Credits Clue: Is Sleeping Beauty Next?
 
 - **Game:** `Silver Palace`
 - **Language:** `EN`

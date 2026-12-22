@@ -1,4 +1,4 @@
-# [SHORT] เบาะแสลับหลัง End Credit! นิทานเรื่องต่อไปใน Silver Palace คือเจ้าหญิงนิทรา?
+# เบาะแสลับหลัง End Credit! นิทานเรื่องต่อไปใน Silver Palace คือเจ้าหญิงนิทรา?
 
 - **Game:** `Silver Palace`
 - **Language:** `TH`

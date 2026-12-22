@@ -1,4 +1,4 @@
-# [SHORT] 3 Combat Tips Every Silver Palace Beginner Needs
+# 3 Combat Tips Every Silver Palace Beginner Needs
 
 - **Game:** `Silver Palace`
 - **Language:** `EN`

@@ -1,4 +1,4 @@
-# [SHORT] <Rewrite Title Here>
+# <Rewrite Title Here>
 
 - **Game:** `silver-palace`
 - **Language:** `TH`

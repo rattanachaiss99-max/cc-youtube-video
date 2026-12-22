@@ -1,4 +1,4 @@
-# [LONG] Silver Palace Beginner Guide: Combat Loop, Team Building & Mistakes to Avoid
+# Silver Palace Beginner Guide: Combat Loop, Team Building & Mistakes to Avoid
 
 - **Game:** `Silver Palace`
 - **Language:** `EN`

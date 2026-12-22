@@ -126,7 +126,7 @@ ${(body.factsMarkdown || "").slice(0, 4000)}
 
 Return JSON with this exact schema:
 {
-  "title": "${format === "short" ? "[SHORT]" : "[LONG]"} <Final punchy title in ${lang.toUpperCase()}>",
+  "title": "<Final punchy title in ${lang.toUpperCase()} — do NOT add [SHORT] or [LONG] prefix>",
   "targetDuration": "${format === "short" ? "40–50 seconds" : "4–5 minutes"}",
   "tone": "${body.toneStyle || "Fast-paced Gamer Guide"}",
   "beats": [
@@ -154,7 +154,9 @@ Return JSON with this exact schema:
     return NextResponse.json({
       ok: true,
       script: {
-        title: generated.title,
+        title: String(generated.title || "")
+          .replace(/^\[(SHORT|LONG)\]\s*/i, "")
+          .trim(),
         targetDuration:
           generated.targetDuration ||
           (format === "short" ? "40–50 seconds" : "4–5 minutes"),

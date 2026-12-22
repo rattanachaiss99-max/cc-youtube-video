@@ -1,4 +1,4 @@
-# [SHORT] 3 เรื่องต้องรู้ก่อนพลาดใน Silver Palace
+# 3 เรื่องต้องรู้ก่อนพลาดใน Silver Palace
 
 - **Game:** `Silver Palace`
 - **Language:** `TH`

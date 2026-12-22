@@ -77,12 +77,6 @@ const TONE_OPTIONS = [
 
 const CUSTOM_TONE_VALUE = "__custom__";
 
-function formatModelLabel(model: ChannelConfig["voiceProfile"]["defaultModel"]) {
-  if (model === "eleven_v3") return "Eleven v3";
-  if (model === "eleven_flash_v2_5") return "Flash v2.5";
-  return "Multilingual v2";
-}
-
 export default function UrlToScriptTab({
   project,
   channelConfig,
@@ -117,6 +111,7 @@ export default function UrlToScriptTab({
 
   const [toneStyle, setToneStyle] = useState(TONE_OPTIONS[0].value);
   const [customTone, setCustomTone] = useState("");
+  const [showTonePanel, setShowTonePanel] = useState(false);
   const [includeV3Tags, setIncludeV3Tags] = useState(true);
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
@@ -477,31 +472,39 @@ export default function UrlToScriptTab({
           <h2 className="text-xl font-semibold tracking-tight text-[#f2f4f8]">
             สร้างสคริปต์จาก URL
           </h2>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8d97ab]">
-            <span className="text-[#c5ccda]">{project.name}</span>
-            <span aria-hidden="true">·</span>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-[#9aa3b5]">
             <button
               type="button"
               onClick={() => onNavigate("facts")}
-              className="transition hover:text-[#e2c275]"
+              className="whitespace-nowrap underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
             >
-              Facts {factsReady ? "พร้อมใช้" : "ยังว่าง"}
+              {factsReady ? "ข้อมูลเกม พร้อมใช้" : "ข้อมูลเกม ยังว่าง"}
             </button>
-            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => onNavigate("glossary")}
-              className="tabular-nums transition hover:text-[#e2c275]"
+              className="whitespace-nowrap tabular-nums underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
             >
-              Glossary {project.glossary.length} คำ
+              คำอ่าน {project.glossary.length} คำ
             </button>
-            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              aria-expanded={showTonePanel}
+              onClick={() => setShowTonePanel((prev) => !prev)}
+              className={`whitespace-nowrap underline underline-offset-4 transition ${
+                showTonePanel
+                  ? "text-[#e2c275] decoration-[#e2c275]/60"
+                  : "decoration-white/15 hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+              }`}
+            >
+              โทน &amp; อารมณ์
+            </button>
             <button
               type="button"
               onClick={() => onNavigate("settings")}
-              className="transition hover:text-[#e2c275]"
+              className="whitespace-nowrap underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
             >
-              {formatModelLabel(channelConfig.voiceProfile.defaultModel)}
+              ตั้งค่าเสียง
             </button>
           </div>
         </div>
@@ -551,6 +554,65 @@ export default function UrlToScriptTab({
         </div>
       )}
 
+      {/* Collapsible Tone & Emotion Drawer */}
+      {showTonePanel && (
+        <div className="rounded-xl border border-white/[0.08] bg-[#11141c] p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#e4e8f0]">
+              โทนสคริปต์ &amp; แท็กอารมณ์
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowTonePanel(false)}
+              className="text-xs text-[#8d97ab] transition hover:text-[#f2f4f8]"
+            >
+              ปิด
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+              <label
+                htmlFor="tone-select"
+                className="shrink-0 text-xs text-[#8d97ab]"
+              >
+                โทนสคริปต์
+              </label>
+              <select
+                id="tone-select"
+                value={toneStyle}
+                onChange={(e) => setToneStyle(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-xs text-[#f2f4f8] outline-none transition focus:border-[#e2c275]/70 sm:max-w-[320px]"
+              >
+                {TONE_OPTIONS.map((t) => (
+                  <option key={t.value} value={t.value} className="bg-[#11141c]">
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {toneStyle === CUSTOM_TONE_VALUE && (
+              <input
+                type="text"
+                aria-label="ระบุโทนสคริปต์เอง"
+                value={customTone}
+                onChange={(e) => setCustomTone(e.target.value)}
+                placeholder="เช่น กวนๆ เป็นกันเอง เหมือนสตรีมเมอร์ หรือ ดราม่าจริงจัง"
+                className="w-full rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-xs text-[#f2f4f8] placeholder-[#687286] outline-none transition focus:border-[#e2c275]/70 sm:max-w-[440px]"
+              />
+            )}
+
+            <p className="text-xs leading-relaxed text-[#7d879b]">
+              แท็กอารมณ์ที่จับคู่กับโทนนี้:{" "}
+              <span className="font-mono text-[#c5ccda]">
+                {recommendedToneTags.slice(0, 5).join(" · ")}
+              </span>
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Primary Focal Card: YouTube URL Input */}
       <form
         onSubmit={handleAnalyzeStory}
@@ -568,8 +630,8 @@ export default function UrlToScriptTab({
           </span>
         </div>
 
-        <div className="flex flex-col gap-2.5">
-          <div className="relative">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
             <Youtube className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#8d97ab]" />
             <input
               id="youtube-url-input"
@@ -580,62 +642,11 @@ export default function UrlToScriptTab({
               className="w-full rounded-xl border border-white/10 bg-[#0e1118] py-3 pl-10 pr-4 text-sm text-[#f2f4f8] placeholder-[#687286] outline-none transition focus:border-[#e2c275]/75"
             />
           </div>
-          {videoTitle && (
-            <p className="truncate px-1 text-xs text-[#9aa3b5]">
-              <span className="font-medium text-[#f2f4f8]">{videoTitle}</span>
-              {videoAuthor && (
-                <span className="ml-1.5 text-[#7d879b]">· {videoAuthor}</span>
-              )}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-4 flex flex-col gap-3 border-t border-white/[0.06] pt-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-              <label
-                htmlFor="tone-select"
-                className="shrink-0 text-xs text-[#8d97ab]"
-              >
-                โทนสคริปต์
-              </label>
-              <select
-                id="tone-select"
-                value={toneStyle}
-                onChange={(e) => setToneStyle(e.target.value)}
-                className="w-full min-w-0 rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-xs text-[#f2f4f8] outline-none transition focus:border-[#e2c275]/70 sm:max-w-[300px]"
-              >
-                {TONE_OPTIONS.map((t) => (
-                  <option key={t.value} value={t.value} className="bg-[#11141c]">
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {toneStyle === CUSTOM_TONE_VALUE && (
-              <input
-                type="text"
-                aria-label="ระบุโทนสคริปต์เอง"
-                value={customTone}
-                onChange={(e) => setCustomTone(e.target.value)}
-                placeholder="เช่น กวนๆ เป็นกันเอง เหมือนสตรีมเมอร์ หรือ ดราม่าจริงจัง"
-                className="w-full rounded-lg border border-white/10 bg-[#0e1118] px-3 py-2 text-xs text-[#f2f4f8] placeholder-[#687286] outline-none transition focus:border-[#e2c275]/70 sm:max-w-[420px]"
-              />
-            )}
-
-            <p className="text-[11px] leading-relaxed text-[#7d879b]">
-              แท็กอารมณ์ที่จับคู่กับโทนนี้:{" "}
-              <span className="font-mono text-[#c5ccda]">
-                {recommendedToneTags.slice(0, 5).join(" · ")}
-              </span>
-            </p>
-          </div>
 
           <button
             type="submit"
             disabled={analyzing || !canAnalyze}
-            className="inline-flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#e2c275] px-5 py-2.5 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#ecd291] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#e2c275] px-5 py-3 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#ecd291] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
           >
             {analyzing ? (
               <>
@@ -651,6 +662,15 @@ export default function UrlToScriptTab({
           </button>
         </div>
 
+        {videoTitle && (
+          <p className="mt-2.5 truncate px-1 text-xs text-[#9aa3b5]">
+            <span className="font-medium text-[#f2f4f8]">{videoTitle}</span>
+            {videoAuthor && (
+              <span className="ml-1.5 text-[#7d879b]">· {videoAuthor}</span>
+            )}
+          </p>
+        )}
+
         {analyzeError && (
           <div className="mt-4 flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 p-3 text-xs text-rose-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -663,31 +683,37 @@ export default function UrlToScriptTab({
 
       {/* Quiet Editorial Overview when idle */}
       {!analysis && (
-        <div className="grid grid-cols-1 gap-6 border-t border-white/[0.06] pt-6 sm:grid-cols-3">
-          <div>
-            <p className="text-xs font-medium text-[#e2c275] tabular-nums">01.</p>
-            <h3 className="mt-1 text-sm font-semibold text-[#f2f4f8]">
+        <div className="no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto border-t border-white/[0.05] pb-1 pt-5 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:pb-0">
+          <div className="w-[220px] shrink-0 snap-start sm:w-auto">
+            <p className="text-[11px] font-normal tabular-nums text-[#757f94]">
+              01.
+            </p>
+            <h3 className="mt-1 text-xs font-medium text-[#9aa3b5]">
               วางลิงก์ YouTube
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[#8d97ab]">
+            <p className="mt-1 text-[11px] leading-relaxed text-[#757f94]">
               วางลิงก์คลิป YouTube หรือ Shorts สาธารณะได้เลย แม้คลิปจะไม่มีซับระบบก็ช่วยวิเคราะห์ภาพและเสียงให้
             </p>
           </div>
-          <div>
-            <p className="text-xs font-medium text-[#e2c275] tabular-nums">02.</p>
-            <h3 className="mt-1 text-sm font-semibold text-[#f2f4f8]">
+          <div className="w-[220px] shrink-0 snap-start sm:w-auto">
+            <p className="text-[11px] font-normal tabular-nums text-[#757f94]">
+              02.
+            </p>
+            <h3 className="mt-1 text-xs font-medium text-[#9aa3b5]">
               สรุปเรื่อง &amp; เสนอ 4 มุมเล่า
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[#8d97ab]">
+            <p className="mt-1 text-[11px] leading-relaxed text-[#757f94]">
               ถอดไทม์ไลน์ ช็อตภาพเด่น คำศัพท์ใหม่ที่ควรเติมเข้า Glossary และไอเดียตอนพร้อม Hook
             </p>
           </div>
-          <div>
-            <p className="text-xs font-medium text-[#e2c275] tabular-nums">03.</p>
-            <h3 className="mt-1 text-sm font-semibold text-[#f2f4f8]">
+          <div className="w-[220px] shrink-0 snap-start sm:w-auto">
+            <p className="text-[11px] font-normal tabular-nums text-[#757f94]">
+              03.
+            </p>
+            <h3 className="mt-1 text-xs font-medium text-[#9aa3b5]">
               สร้างสคริปต์เข้าสตูดิโอเสียง
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[#8d97ab]">
+            <p className="mt-1 text-[11px] leading-relaxed text-[#757f94]">
               คลิกเดียวได้บทพูด TH/EN ที่เชื่อมกับ Glossary อัตโนมัติ พร้อมคัดลอกวางใน ElevenLabs
             </p>
           </div>

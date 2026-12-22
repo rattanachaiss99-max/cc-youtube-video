@@ -100,8 +100,8 @@ export function createScriptFromBlueprint(params: {
       filename: `${id}.md`,
       title:
         lang === "th"
-          ? `[SHORT] ${topicClean || `3 จุดพลาดมือใหม่ใน ${gameName}`}`
-          : `[SHORT] ${topicClean || `3 Beginner Mistakes in ${gameName}`}`,
+          ? topicClean || `3 จุดพลาดมือใหม่ใน ${gameName}`
+          : topicClean || `3 Beginner Mistakes in ${gameName}`,
       gameSlug,
       lang,
       format: "short",
@@ -202,8 +202,8 @@ export function createScriptFromBlueprint(params: {
       filename: `${id}.md`,
       title:
         lang === "th"
-          ? `[SHORT] ${topicClean || `เบาะแสลับใน ${gameName} ที่คนส่วนใหญ่พลาด!`}`
-          : `[SHORT] ${topicClean || `Hidden Clue in ${gameName} You Missed`}`,
+          ? topicClean || `เบาะแสลับใน ${gameName} ที่คนส่วนใหญ่พลาด!`
+          : topicClean || `Hidden Clue in ${gameName} You Missed`,
       gameSlug,
       lang,
       format: "short",
@@ -298,8 +298,8 @@ export function createScriptFromBlueprint(params: {
       filename: `${id}.md`,
       title:
         lang === "th"
-          ? `[SHORT] ${topicClean || `รีวิวสั้นใน 45 วิ: คุ้มปั้นไหม? (${gameName})`}`
-          : `[SHORT] ${topicClean || `45-Second Character Breakdown (${gameName})`}`,
+          ? topicClean || `รีวิวสั้นใน 45 วิ: คุ้มปั้นไหม? (${gameName})`
+          : topicClean || `45-Second Character Breakdown (${gameName})`,
       gameSlug,
       lang,
       format: "short",
@@ -394,8 +394,8 @@ export function createScriptFromBlueprint(params: {
     filename: `${id}.md`,
     title:
       lang === "th"
-        ? `[LONG] ${topicClean || `คู่มือมือใหม่ ${gameName} ฉบับรวบรัดใน 4 นาที`}`
-        : `[LONG] ${topicClean || `${gameName} Beginner Guide in 4 Minutes`}`,
+        ? topicClean || `คู่มือมือใหม่ ${gameName} ฉบับรวบรัดใน 4 นาที`
+        : topicClean || `${gameName} Beginner Guide in 4 Minutes`,
     gameSlug,
     lang,
     format: isShort ? "short" : "long",
