@@ -1,4 +1,8 @@
 import { normalizeYouTubeWatchUrl } from "./youtube";
+import {
+  normalizeUsageMetadata,
+  type GeminiTokenUsage,
+} from "./tokenUsage";
 
 export interface GeminiJsonOptions {
   apiKey?: string;
@@ -185,14 +189,14 @@ async function repairBrokenJsonWithGemini<T>(
   return parsed;
 }
 
-export async function callGeminiJson<T>({
+export async function callGeminiJsonWithUsage<T>({
   apiKey,
   model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
   systemInstruction,
   userPrompt,
   youtubeUrl,
   temperature = 0.65,
-}: GeminiJsonOptions): Promise<T> {
+}: GeminiJsonOptions): Promise<{ data: T; usage?: GeminiTokenUsage }> {
   const resolvedKey = resolveGeminiApiKey(apiKey);
   if (!resolvedKey) {
     throw new Error(
@@ -263,7 +267,15 @@ export async function callGeminiJson<T>({
       finishReason?: string;
       content?: { parts?: Array<{ text?: string; thought?: boolean }> };
     }>;
+    usageMetadata?: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+      thoughtsTokenCount?: number;
+      totalTokenCount?: number;
+    };
   };
+
+  const usage = normalizeUsageMetadata(data.usageMetadata);
 
   const cand = data.candidates?.[0];
   const rawText =
@@ -279,11 +291,23 @@ export async function callGeminiJson<T>({
 
   const parsed = tryParseJson<T>(rawText);
   if (parsed) {
-    return parsed;
+    return { data: parsed, usage };
   }
 
   // Automatic 1-shot JSON repair fallback
-  return repairBrokenJsonWithGemini<T>(rawText, endpoint, isThinkingModel);
+  const repaired = await repairBrokenJsonWithGemini<T>(
+    rawText,
+    endpoint,
+    isThinkingModel
+  );
+  return { data: repaired, usage };
+}
+
+export async function callGeminiJson<T>(
+  options: GeminiJsonOptions
+): Promise<T> {
+  const { data } = await callGeminiJsonWithUsage<T>(options);
+  return data;
 }
 
 export interface GroundedSearchResult {

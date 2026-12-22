@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { callGeminiJson, resolveGeminiApiKey } from "@/lib/geminiServer";
-import { fetchYouTubeOembed, normalizeYouTubeWatchUrl } from "@/lib/youtube";
+import {
+  callGeminiJsonWithUsage,
+  resolveGeminiApiKey,
+} from "@/lib/geminiServer";
+import {
+  fetchYouTubeOembed,
+  normalizeYouTubeWatchUrl,
+} from "@/lib/youtube";
 import type { BlueprintId, GlossaryTerm, ScriptFormat } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -204,18 +210,21 @@ Return JSON with this exact structure:
   ]
 }`;
 
-    const result = await callGeminiJson<StoryAnalysisResponse>({
-      apiKey: body.apiKey,
-      systemInstruction,
-      userPrompt,
-      youtubeUrl: requestedMode === "multimodal" ? canonicalYt ?? undefined : undefined,
-      temperature: 0.55,
-    });
+    const { data: result, usage } =
+      await callGeminiJsonWithUsage<StoryAnalysisResponse>({
+        apiKey: body.apiKey,
+        systemInstruction,
+        userPrompt,
+        youtubeUrl:
+          requestedMode === "multimodal" ? canonicalYt ?? undefined : undefined,
+        temperature: 0.55,
+      });
 
     return NextResponse.json({
       ok: true,
       videoTitle: resolvedTitle || undefined,
       videoAuthor: resolvedAuthor || undefined,
+      usage,
       analysis: {
         ...result,
         modeUsed: requestedMode,

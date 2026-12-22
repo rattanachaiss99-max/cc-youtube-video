@@ -9,6 +9,7 @@ import {
   KeyRound,
   Loader2,
   RotateCcw,
+  Sparkles,
   Volume2,
   Youtube,
 } from "lucide-react";
@@ -19,6 +20,13 @@ import type {
 import type { RefineFactsResponse } from "@/app/api/refine-facts/route";
 import { formatVoicePreset } from "@/lib/blueprints";
 import { getRecommendedTagsForTone } from "@/lib/elevenLabsTags";
+import {
+  formatCompactTokens,
+  formatDurationLabel,
+  formatExactUsageLine,
+  type GeminiTokenUsage,
+} from "@/lib/tokenUsage";
+import { extractYouTubeId } from "@/lib/youtube";
 import type {
   BlueprintId,
   ChannelConfig,
@@ -36,6 +44,10 @@ interface SavedUrlWorkspace {
   urlInput: string;
   videoTitle: string;
   videoAuthor: string;
+  videoDurationSeconds?: number;
+  estimatedTokens?: number;
+  isLongVideo?: boolean;
+  lastUsage?: GeminiTokenUsage;
   transcript: string;
   analysisMode: AnalysisMode;
   toneStyle?: string;
@@ -94,6 +106,18 @@ export default function UrlToScriptTab({
   const [urlInput, setUrlInput] = useState("");
   const [videoTitle, setVideoTitle] = useState("");
   const [videoAuthor, setVideoAuthor] = useState("");
+  const [videoDurationSeconds, setVideoDurationSeconds] = useState<
+    number | undefined
+  >(undefined);
+  const [estimatedTokens, setEstimatedTokens] = useState<number | undefined>(
+    undefined
+  );
+  const [isLongVideo, setIsLongVideo] = useState(false);
+  const [metaLoading, setMetaLoading] = useState(false);
+  const [metaCheckedForId, setMetaCheckedForId] = useState<string | null>(null);
+  const [lastUsage, setLastUsage] = useState<GeminiTokenUsage | undefined>(
+    undefined
+  );
   const [transcript, setTranscript] = useState("");
 
   const analysisMode: AnalysisMode = "multimodal";
@@ -150,6 +174,13 @@ export default function UrlToScriptTab({
         setUrlInput(saved.urlInput ?? "");
         setVideoTitle(saved.videoTitle ?? "");
         setVideoAuthor(saved.videoAuthor ?? "");
+        setVideoDurationSeconds(saved.videoDurationSeconds);
+        setEstimatedTokens(saved.estimatedTokens);
+        setIsLongVideo(Boolean(saved.isLongVideo));
+        setLastUsage(saved.lastUsage);
+        setMetaCheckedForId(
+          saved.videoDurationSeconds ? extractYouTubeId(saved.urlInput) : null
+        );
         setTranscript(saved.transcript ?? "");
         if (saved.toneStyle) setToneStyle(saved.toneStyle);
         if (typeof saved.customTone === "string") setCustomTone(saved.customTone);
@@ -162,6 +193,11 @@ export default function UrlToScriptTab({
         setUrlInput("");
         setVideoTitle("");
         setVideoAuthor("");
+        setVideoDurationSeconds(undefined);
+        setEstimatedTokens(undefined);
+        setIsLongVideo(false);
+        setLastUsage(undefined);
+        setMetaCheckedForId(null);
         setTranscript("");
         setToneStyle(TONE_OPTIONS[0].value);
         setCustomTone("");
@@ -183,6 +219,10 @@ export default function UrlToScriptTab({
         urlInput,
         videoTitle,
         videoAuthor,
+        videoDurationSeconds,
+        estimatedTokens,
+        isLongVideo,
+        lastUsage,
         transcript,
         analysisMode,
         toneStyle,
@@ -204,6 +244,10 @@ export default function UrlToScriptTab({
     urlInput,
     videoTitle,
     videoAuthor,
+    videoDurationSeconds,
+    estimatedTokens,
+    isLongVideo,
+    lastUsage,
     transcript,
     analysisMode,
     toneStyle,
@@ -213,10 +257,77 @@ export default function UrlToScriptTab({
     glossaryAdded,
   ]);
 
+  // Free pre-call YouTube metadata lookup (duration + pre-estimate, 0 Gemini cost)
+  useEffect(() => {
+    const id = extractYouTubeId(urlInput);
+    if (!id) {
+      setMetaLoading(false);
+      if (metaCheckedForId !== null) {
+        setMetaCheckedForId(null);
+        setVideoDurationSeconds(undefined);
+        setEstimatedTokens(undefined);
+        setIsLongVideo(false);
+        setVideoTitle("");
+        setVideoAuthor("");
+      }
+      return;
+    }
+    if (metaCheckedForId === id) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setMetaLoading(true);
+      fetch(`/api/youtube-meta?url=${encodeURIComponent(urlInput.trim())}`, {
+        signal: controller.signal,
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then(
+          (
+            data: {
+              ok?: boolean;
+              title?: string;
+              author?: string;
+              durationSeconds?: number;
+              estimatedTokens?: number;
+              isLongVideo?: boolean;
+            } | null
+          ) => {
+            if (!data?.ok) return;
+            if (data.title) setVideoTitle(data.title);
+            if (data.author) setVideoAuthor(data.author);
+            setVideoDurationSeconds(data.durationSeconds);
+            setEstimatedTokens(data.estimatedTokens);
+            setIsLongVideo(Boolean(data.isLongVideo));
+            setMetaCheckedForId(id);
+          }
+        )
+        .catch(() => {
+          // Non-fatal: user can still run summarize
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setMetaLoading(false);
+            setMetaCheckedForId(id);
+          }
+        });
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [urlInput, metaCheckedForId]);
+
   function handleResetUrlSession() {
     setUrlInput("");
     setVideoTitle("");
     setVideoAuthor("");
+    setVideoDurationSeconds(undefined);
+    setEstimatedTokens(undefined);
+    setIsLongVideo(false);
+    setMetaCheckedForId(null);
+    setMetaLoading(false);
+    setLastUsage(undefined);
     setTranscript("");
     setAnalysis(null);
     setGeneratedIdeaKeys([]);
@@ -263,6 +374,7 @@ export default function UrlToScriptTab({
     setAnalyzeError(null);
     setGenerateError(null);
     setGlossaryAdded(false);
+    setLastUsage(undefined);
 
     try {
       const res = await fetch("/api/analyze-story", {
@@ -286,6 +398,7 @@ export default function UrlToScriptTab({
         error?: string;
         videoTitle?: string;
         videoAuthor?: string;
+        usage?: GeminiTokenUsage;
         analysis?: StoryAnalysisResponse;
       };
       if (!res.ok || data.error || !data.analysis) {
@@ -293,6 +406,7 @@ export default function UrlToScriptTab({
       }
       if (data.videoTitle) setVideoTitle(data.videoTitle);
       if (data.videoAuthor) setVideoAuthor(data.videoAuthor);
+      if (data.usage) setLastUsage(data.usage);
       setAnalysis(data.analysis);
       setShowStoryDetails(false);
       setSelectedIdeaIndex(0);
@@ -467,69 +581,72 @@ export default function UrlToScriptTab({
   return (
     <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6">
       {/* Quiet Page Heading + Inline Connected Context */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-xl font-semibold tracking-tight text-[#f2f4f8]">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="min-w-0 truncate text-xl font-semibold tracking-tight text-[#f2f4f8]">
             สร้างสคริปต์จาก URL
           </h2>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-[#9aa3b5]">
-            <button
-              type="button"
-              onClick={() => onNavigate("facts")}
-              className="whitespace-nowrap underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
-            >
-              {factsReady ? "ข้อมูลเกม พร้อมใช้" : "ข้อมูลเกม ยังว่าง"}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("glossary")}
-              className="whitespace-nowrap tabular-nums underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
-            >
-              คำอ่าน {project.glossary.length} คำ
-            </button>
-            <button
-              type="button"
-              aria-expanded={showTonePanel}
-              onClick={() => setShowTonePanel((prev) => !prev)}
-              className={`whitespace-nowrap underline underline-offset-4 transition ${
-                showTonePanel
-                  ? "text-[#e2c275] decoration-[#e2c275]/60"
-                  : "decoration-white/15 hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
-              }`}
-            >
-              โทน &amp; อารมณ์
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("settings")}
-              className="whitespace-nowrap underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
-            >
-              ตั้งค่าเสียง
-            </button>
-          </div>
+
+          {((urlInput || analysis) || serverKeyConfigured === false) && (
+            <div className="flex shrink-0 items-center gap-2">
+              {(urlInput || analysis) && (
+                <button
+                  type="button"
+                  onClick={handleResetUrlSession}
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#11141c] px-2.5 py-1.5 text-xs font-medium text-[#c5ccda] transition hover:border-white/25 hover:text-[#f2f4f8]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                  เริ่มลิงก์ใหม่
+                </button>
+              )}
+              {serverKeyConfigured === false && (
+                <button
+                  type="button"
+                  onClick={() => setShowKeyInput((v) => !v)}
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/15"
+                >
+                  <KeyRound className="h-3.5 w-3.5 shrink-0" />
+                  {clientApiKey ? "แก้ไข Key" : "ตั้งค่า Key"}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-3">
-          {(urlInput || analysis) && (
-            <button
-              type="button"
-              onClick={handleResetUrlSession}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9aa3b5] transition hover:text-[#f2f4f8]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              เริ่มลิงก์ใหม่
-            </button>
-          )}
-          {serverKeyConfigured === false && (
-            <button
-              type="button"
-              onClick={() => setShowKeyInput((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/15"
-            >
-              <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              {clientApiKey ? "แก้ไข Gemini Key" : "ตั้งค่า Gemini Key"}
-            </button>
-          )}
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-[#9aa3b5]">
+          <button
+            type="button"
+            onClick={() => onNavigate("facts")}
+            className="whitespace-nowrap underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+          >
+            {factsReady ? "ข้อมูลเกม พร้อมใช้" : "ข้อมูลเกม ยังว่าง"}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("glossary")}
+            className="whitespace-nowrap tabular-nums underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+          >
+            คำอ่าน {project.glossary.length} คำ
+          </button>
+          <button
+            type="button"
+            aria-expanded={showTonePanel}
+            onClick={() => setShowTonePanel((prev) => !prev)}
+            className={`whitespace-nowrap underline underline-offset-4 transition ${
+              showTonePanel
+                ? "text-[#e2c275] decoration-[#e2c275]/60"
+                : "decoration-white/15 hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+            }`}
+          >
+            โทน &amp; อารมณ์
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("settings")}
+            className="whitespace-nowrap underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+          >
+            ตั้งค่าเสียง
+          </button>
         </div>
       </div>
 
@@ -651,12 +768,12 @@ export default function UrlToScriptTab({
             {analyzing ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                กำลังวิเคราะห์ภาพและเสียง...
+                กำลังสรุปคลิป...
               </>
             ) : (
               <>
-                วิเคราะห์ &amp; เสนอ 4 ไอเดีย
-                <ArrowRight className="h-4 w-4" />
+                <Sparkles className="h-4 w-4 shrink-0" />
+                สรุปคลิป
               </>
             )}
           </button>
@@ -681,44 +798,38 @@ export default function UrlToScriptTab({
         )}
       </form>
 
-      {/* Quiet Editorial Overview when idle */}
-      {!analysis && (
-        <div className="no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto border-t border-white/[0.05] pb-1 pt-5 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:pb-0">
-          <div className="w-[220px] shrink-0 snap-start sm:w-auto">
-            <p className="text-[11px] font-normal tabular-nums text-[#757f94]">
-              01.
-            </p>
-            <h3 className="mt-1 text-xs font-medium text-[#9aa3b5]">
-              วางลิงก์ YouTube
-            </h3>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#757f94]">
-              วางลิงก์คลิป YouTube หรือ Shorts สาธารณะได้เลย แม้คลิปจะไม่มีซับระบบก็ช่วยวิเคราะห์ภาพและเสียงให้
-            </p>
-          </div>
-          <div className="w-[220px] shrink-0 snap-start sm:w-auto">
-            <p className="text-[11px] font-normal tabular-nums text-[#757f94]">
-              02.
-            </p>
-            <h3 className="mt-1 text-xs font-medium text-[#9aa3b5]">
-              สรุปเรื่อง &amp; เสนอ 4 มุมเล่า
-            </h3>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#757f94]">
-              ถอดไทม์ไลน์ ช็อตภาพเด่น คำศัพท์ใหม่ที่ควรเติมเข้า Glossary และไอเดียตอนพร้อม Hook
-            </p>
-          </div>
-          <div className="w-[220px] shrink-0 snap-start sm:w-auto">
-            <p className="text-[11px] font-normal tabular-nums text-[#757f94]">
-              03.
-            </p>
-            <h3 className="mt-1 text-xs font-medium text-[#9aa3b5]">
-              สร้างสคริปต์เข้าสตูดิโอเสียง
-            </h3>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#757f94]">
-              คลิกเดียวได้บทพูด TH/EN ที่เชื่อมกับ Glossary อัตโนมัติ พร้อมคัดลอกวางใน ElevenLabs
-            </p>
-          </div>
-        </div>
-      )}
+      {/* Quiet Token Estimate & Actual Usage Info Outside the Box */}
+      <div className="-mt-3 px-1 text-[11px] leading-relaxed tabular-nums text-[#757f94]">
+        {lastUsage ? (
+          <p className="text-[#9aa3b5]">
+            {typeof videoDurationSeconds === "number" && (
+              <span>
+                คลิป {formatDurationLabel(videoDurationSeconds)} ·{" "}
+              </span>
+            )}
+            <span>{formatExactUsageLine(lastUsage)}</span>
+          </p>
+        ) : metaLoading ? (
+          <p>กำลังเช็กความยาวคลิปเพื่อประเมินโทเคน...</p>
+        ) : typeof videoDurationSeconds === "number" &&
+          typeof estimatedTokens === "number" ? (
+          <p>
+            <span>
+              คลิป {formatDurationLabel(videoDurationSeconds)} · ประมาณ ~
+              {formatCompactTokens(estimatedTokens)} โทเคน
+            </span>
+            {isLongVideo && (
+              <span className="ml-1.5 text-amber-300">
+                · คลิปยาว ใช้โทเคนสูง
+              </span>
+            )}
+          </p>
+        ) : extractYouTubeId(urlInput) ? (
+          <p>ไม่พบความยาวคลิป — กดสรุปคลิปได้ปกติ</p>
+        ) : (
+          <p>วิดีโอคิดราว ~18K โทเคน/นาที · ใส่ลิงก์เพื่อประเมินก่อนกด</p>
+        )}
+      </div>
 
       {/* Results: Compiled Story & 4 Ideas */}
       {analysis && (
