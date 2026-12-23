@@ -831,6 +831,45 @@ export default function UrlToScriptTab({
         )}
       </div>
 
+      {/* Quiet Editorial Overview when idle */}
+      {!analysis && (
+        <div className="no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto border-t border-white/[0.05] pb-1 pt-5 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:pb-0">
+          <div className="w-[220px] shrink-0 snap-start sm:w-auto">
+            <p className="text-[11px] font-normal tabular-nums text-[#757f94]">
+              01.
+            </p>
+            <h3 className="mt-1 text-xs font-medium text-[#9aa3b5]">
+              วางลิงก์ YouTube
+            </h3>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#757f94]">
+              วางลิงก์คลิป YouTube หรือ Shorts สาธารณะได้เลย แม้คลิปจะไม่มีซับระบบก็ช่วยวิเคราะห์ภาพและเสียงให้
+            </p>
+          </div>
+          <div className="w-[220px] shrink-0 snap-start sm:w-auto">
+            <p className="text-[11px] font-normal tabular-nums text-[#757f94]">
+              02.
+            </p>
+            <h3 className="mt-1 text-xs font-medium text-[#9aa3b5]">
+              สรุปเรื่อง &amp; เสนอ 4 มุมเล่า
+            </h3>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#757f94]">
+              ถอดไทม์ไลน์ ช็อตภาพเด่น คำศัพท์ใหม่ที่ควรเติมเข้า Glossary และไอเดียตอนพร้อม Hook
+            </p>
+          </div>
+          <div className="w-[220px] shrink-0 snap-start sm:w-auto">
+            <p className="text-[11px] font-normal tabular-nums text-[#757f94]">
+              03.
+            </p>
+            <h3 className="mt-1 text-xs font-medium text-[#9aa3b5]">
+              สร้างสคริปต์เข้าสตูดิโอเสียง
+            </h3>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#757f94]">
+              คลิกเดียวได้บทพูด TH/EN ที่เชื่อมกับ Glossary อัตโนมัติ พร้อมคัดลอกวางใน ElevenLabs
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Results: Compiled Story & 4 Ideas */}
       {analysis && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

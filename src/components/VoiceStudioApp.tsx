@@ -1093,11 +1093,7 @@ export default function VoiceStudioApp({
         {activeTab === "studio" && (
           <div className="flex flex-col gap-5">
             {/* Shared Page Heading + Plain Underlined Links (matches URL page) */}
-            <div
-              className={
-                currentScript ? "border-b border-white/[0.08] pb-4" : ""
-              }
-            >
+            <div>
               <h2 className="text-xl font-semibold tracking-tight text-[#f2f4f8]">
                 สคริปต์ &amp; เสียง
               </h2>
