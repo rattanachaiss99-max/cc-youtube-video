@@ -57,14 +57,13 @@ export const SCRIPT_BLUEPRINTS: BlueprintMeta[] = [
 
 export function formatVoicePreset(
   config: ChannelConfig,
-  format: ScriptFormat
+  _format: ScriptFormat
 ): string {
   const vp = config.voiceProfile;
-  const speed = format === "short" ? vp.shortSpeed : vp.longSpeed;
-  const stability = format === "short" ? vp.shortStability : vp.longStability;
-  return `${vp.defaultModel} | Speed ${speed} | Stability ${stability} | Similarity ${
-    format === "short" ? vp.shortSimilarity : vp.longSimilarity
-  }`;
+  const model = vp.ttsModel || "gemini-3.8-flash-lite-tts";
+  const thVoice = vp.thVoice || "Kore";
+  const enVoice = vp.enVoice || "Kore";
+  return `${model} | TH:${thVoice} / EN:${enVoice}`;
 }
 
 export function createScriptFromBlueprint(params: {
@@ -119,7 +118,7 @@ export function createScriptFromBlueprint(params: {
                 heading: "[01] HOOK (0:00–0:04)",
                 visual: "ช็อตเกมเพลย์จังหวะพีกหรือจังหวะพลาดเต็มหน้า",
                 onScreen: `3 จุดพลาดมือใหม่ ${gameName.toUpperCase()}!`,
-                spoken: `[excited] เพิ่งเริ่มเล่น ${gameName} ใช่ไหม... หยุดก่อน! นี่คือสามเรื่องที่มือใหม่พลาดกันบ่อยที่สุดครับ`,
+                spoken: `<breath> เพิ่งเริ่มเล่น ${gameName} ใช่ไหม... หยุดก่อน! นี่คือสามเรื่องที่มือใหม่พลาดกันบ่อยที่สุดครับ`,
               },
               {
                 id: "02_mistake1",
@@ -159,7 +158,7 @@ export function createScriptFromBlueprint(params: {
                 heading: "[01] HOOK (0:00–0:04)",
                 visual: "High-impact gameplay cut or boss hit into clean counter",
                 onScreen: `3 ${gameName.toUpperCase()} MISTAKES TO AVOID`,
-                spoken: `[excited] Just started ${gameName}? Stop... and avoid these three Day One mistakes.`,
+                spoken: `<breath> Just started ${gameName}? Stop... and avoid these three Day One mistakes.`,
               },
               {
                 id: "02_mistake1",
@@ -221,7 +220,7 @@ export function createScriptFromBlueprint(params: {
                 heading: "[01] HOOK (0:00–0:04)",
                 visual: "ช็อตคัตซีนหรือจุดลับที่คนมองข้าม",
                 onScreen: "เบาะแสลับที่หลายคนพลาด!",
-                spoken: `[excited] เล่น ${gameName} อยู่ใช่ไหม... มีเบาะแสลับอย่างหนึ่งที่คนส่วนใหญ่กดข้ามไปแบบไม่รู้ตัวครับ!`,
+                spoken: `<breath> เล่น ${gameName} อยู่ใช่ไหม... มีเบาะแสลับอย่างหนึ่งที่คนส่วนใหญ่กดข้ามไปแบบไม่รู้ตัวครับ!`,
               },
               {
                 id: "02_clue1",
@@ -258,7 +257,7 @@ export function createScriptFromBlueprint(params: {
                 heading: "[01] HOOK (0:00–0:04)",
                 visual: "Quick cut to hidden cutscene or environmental detail",
                 onScreen: "DID YOU MISS THIS CLUE?",
-                spoken: `[excited] Don't blink... ${gameName} just hid a massive clue that most players walked right past.`,
+                spoken: `<breath> Don't blink... ${gameName} just hid a massive clue that most players walked right past.`,
               },
               {
                 id: "02_clue1",
@@ -317,7 +316,7 @@ export function createScriptFromBlueprint(params: {
                 heading: "[01] HOOK (0:00–0:04)",
                 visual: "ช็อตอัลติ/ท่าไม้ตายของตัวละคร",
                 onScreen: "คุ้มเปิดไหม? สรุปใน 45 วิ!",
-                spoken: `[excited] ตัวนี้ใน ${gameName} เก่งจริงหรือแค่สวย... สรุปให้จบในสี่สิบห้าวินาทีครับ!`,
+                spoken: `<breath> ตัวนี้ใน ${gameName} เก่งจริงหรือแค่สวย... สรุปให้จบในสี่สิบห้าวินาทีครับ!`,
               },
               {
                 id: "02_role",
@@ -354,7 +353,7 @@ export function createScriptFromBlueprint(params: {
                 heading: "[01] HOOK (0:00–0:04)",
                 visual: "Ultimate animation or big burst showcase",
                 onScreen: "WORTH PULLING? 45s REVIEW!",
-                spoken: `[excited] Is this ${gameName} unit actually meta or pure hype? Here's the full breakdown in 45 seconds.`,
+                spoken: `<breath> Is this ${gameName} unit actually meta or pure hype? Here's the full breakdown in 45 seconds.`,
               },
               {
                 id: "02_role",

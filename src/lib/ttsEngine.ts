@@ -1,3 +1,8 @@
+import {
+  convertLegacyTagsToGeminiTts,
+  detectTtsTags,
+  stripAllTtsTags,
+} from "./ttsTags";
 import type {
   ChannelConfig,
   GameScript,
@@ -26,10 +31,8 @@ export function formatDuration(seconds: number): string {
 export function calculateTtsStats(text: string, lang: ScriptLang): TtsStats {
   const clean = text.trim();
   const chars = clean.length;
-  // Exclude bracketed Eleven v3 tags when estimating spoken duration
-  const spokenOnly = clean
-    .replace(/\[[a-zA-Z0-9_\-\s]+\]\s*/g, "")
-    .trim();
+  // Exclude inline Gemini TTS cues (<breath>, |yeah|) and legacy [tags] when estimating duration
+  const spokenOnly = stripAllTtsTags(clean);
   const spokenChars = spokenOnly.length;
   const wordMatches = spokenOnly.match(/\S+/g);
   const words = wordMatches ? wordMatches.length : 0;
@@ -70,8 +73,11 @@ export function convertTextForElevenLabs(
   let t = input.replace(/\r\n/g, "\n").trim();
   const matched = new Map<string, { target: string; count: number }>();
 
-  if (!keepV3Tags) {
-    t = t.replace(/\[[a-zA-Z0-9_\-\s]+\]\s*/g, "");
+  if (keepV3Tags) {
+    // Normalize any legacy [bracket] cues into native Gemini TTS cues
+    t = convertLegacyTagsToGeminiTts(t).text;
+  } else {
+    t = stripAllTtsTags(t);
   }
 
   const activeTerms = glossary
@@ -118,9 +124,8 @@ export function buildTtsExport(
   const convertedBeats: TtsConversionResult["beats"] = [];
 
   for (const beat of script.beats) {
-    const tagMatches = beat.spoken.match(/\[[a-zA-Z0-9_\-\s]+\]/g) ?? [];
-    for (const rawTag of tagMatches) {
-      detectedTagSet.add(rawTag.toLowerCase());
+    for (const rawTag of detectTtsTags(beat.spoken)) {
+      detectedTagSet.add(rawTag);
     }
 
     const { text, matched } = convertTextForElevenLabs(
@@ -202,12 +207,12 @@ export function parseMarkdownScript(
     ? toneMatch[1].trim()
     : "Fast-paced Gamer Guide";
 
-  const presetMatch = raw.match(/\*\*ElevenLabs Preset:\*\*\s*(.+)$/m);
+  const presetMatch = raw.match(/\*\*(?:Gemini TTS|ElevenLabs) Preset:\*\*\s*(.+)$/m);
   const elevenLabsPreset = presetMatch
     ? presetMatch[1].replace(/`/g, "").trim()
     : format === "short"
-    ? "Multilingual v2 | Speed 1.08 | Stability 0.40"
-    : "Multilingual v2 | Speed 1.04 | Stability 0.50";
+    ? "gemini-3.8-flash-lite-tts | TH:Kore / EN:Zephyr"
+    : "gemini-3.8-flash-tts | TH:Kore / EN:Zephyr";
 
   const refMatch = raw.match(/\*\*Reference(?:\s+URL)?:\*\*\s*`?(https?:\/\/[^\s`]+)`?/i);
   const referenceUrl = refMatch ? refMatch[1].trim() : undefined;
@@ -268,7 +273,7 @@ export function serializeScriptToMarkdown(script: GameScript): string {
     `- **Format:** ${aspect}`,
     `- **Target Duration:** \`${script.targetDuration}\``,
     `- **Tone:** ${script.tone}`,
-    `- **ElevenLabs Preset:** ${script.elevenLabsPreset}`,
+    `- **Gemini TTS Preset:** ${script.elevenLabsPreset}`,
     ...(script.referenceUrl ? [`- **Reference URL:** ${script.referenceUrl}`] : []),
     "",
     "---",
@@ -296,7 +301,7 @@ export function buildCardboardEditPrompt(
   channelConfig?: ChannelConfig,
   audioFileName?: string
 ): string {
-  const audio = audioFileName?.trim() || `${script.id}.mp3`;
+  const audio = audioFileName?.trim() || `${script.id}.wav`;
   const isShort = script.format === "short";
   const aspectSpec = isShort
     ? "9:16 vertical (1080x1920) for YouTube Shorts / TikTok / Reels"
@@ -316,7 +321,7 @@ export function buildCardboardEditPrompt(
         "English dynamic word-timed captions (bold sans-serif, high-contrast white fill with dark outline)";
 
   const lines: string[] = [
-    `Edit a fast-paced gaming guide video using the uploaded gameplay footage and the ElevenLabs voiceover file "${audio}".`,
+    `Edit a fast-paced gaming guide video using the uploaded gameplay footage and the Gemini TTS voiceover file "${audio}".`,
     "",
     "PROJECT & STYLE SPECS:",
     `- Video Title: ${script.title}`,
@@ -331,8 +336,7 @@ export function buildCardboardEditPrompt(
   ];
 
   script.beats.forEach((beat, idx) => {
-    const cleanSpoken = beat.spoken
-      .replace(/\[[a-zA-Z0-9_\-\s]+\]\s*/g, "")
+    const cleanSpoken = stripAllTtsTags(beat.spoken)
       .replace(/\s+/g, " ")
       .trim();
     lines.push(`${idx + 1}. ${beat.heading}`);
@@ -474,10 +478,7 @@ export function buildSubtitleExport(script: GameScript): SubtitleExportResult {
   let cursorSec = 0;
 
   for (const beat of script.beats) {
-    const stripped = beat.spoken
-      .replace(/\r\n/g, "\n")
-      .replace(/\[[a-zA-Z0-9_\-\s]+\]\s*/g, "")
-      .trim();
+    const stripped = stripAllTtsTags(beat.spoken.replace(/\r\n/g, "\n"));
     if (!stripped) continue;
 
     // Split on natural breath boundaries (newlines, ellipses, em-dashes, sentence ends)

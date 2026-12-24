@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildGeminiV3TagPromptBlock } from "@/lib/elevenLabsTags";
+import { buildGeminiTtsTagPromptBlock } from "@/lib/ttsTags";
 import { callGeminiJson, resolveGeminiApiKey } from "@/lib/geminiServer";
 import type {
   BlueprintId,
@@ -77,20 +77,20 @@ export async function POST(req: NextRequest) {
       lang === "th"
         ? `- Write natural, crisp SPOKEN Thai ("ภาษาพูดของเกมเมอร์ที่รู้จริง กระชับ ฉับไว ไม่มีน้ำ ไม่ใช้ภาษาราชการ").
 - NO slow greetings like "สวัสดีครับวันนี้เราจะมา...". Jump straight into the Hook in the first 2 seconds.
-- Use ellipses (...) and spaces intentionally to control ElevenLabs breathing & emphasis pauses.
-- Keep original English game proper nouns (like Silvernia, Parry, Identity, Bryony) in English inside "spoken" — our studio's Glossary automatically converts them to Thai phonetics for ElevenLabs!
-- Write spoken Thai numbers as Thai words when mixed into Thai sentences (e.g. "สามเรื่อง", "หนึ่งจุดศูนย์", "สี่มกราคม") so ElevenLabs doesn't stumble.`
+- Use ellipses (...) and spaces intentionally to control Gemini TTS breathing & emphasis pauses.
+- Keep original English game proper nouns (like Silvernia, Parry, Identity, Bryony) in English inside "spoken" — our studio's Glossary automatically converts them to Thai phonetics for Gemini TTS!
+- Write spoken Thai numbers as Thai words when mixed into Thai sentences (e.g. "สามเรื่อง", "หนึ่งจุดศูนย์", "สี่มกราคม") so TTS doesn't stumble.`
         : `- Write crisp, punchy SPOKEN English in a fast-paced gamer guide tone (zero fluff, active verbs).
 - NO slow greetings. Hit the hook in the first 2-3 seconds.
-- Use ellipses (...) and em-dashes (—) for natural ElevenLabs rhythm and dramatic emphasis.`;
+- Use ellipses (...) and em-dashes (—) for natural Gemini TTS rhythm and dramatic emphasis.`;
 
     const includeV3Tags = body.includeV3Tags !== false;
 
     const v3TagSection = includeV3Tags
-      ? `\n\n${buildGeminiV3TagPromptBlock(format, body.toneStyle)}`
-      : `\n\n- Do NOT include bracketed audio tags like [excited] or [pause] in the spoken text (target model is standard multilingual TTS).`;
+      ? `\n\n${buildGeminiTtsTagPromptBlock(format, body.toneStyle)}`
+      : `\n\n- Do NOT include inline TTS cue tags like <breath>, <chuckle>, or |yeah| in the spoken text (target model is Lite plain TTS).`;
 
-    const systemInstruction = `You are an elite gaming YouTube / TikTok / Shorts voiceover scriptwriter optimizing scripts specifically for ElevenLabs Text-to-Speech.
+    const systemInstruction = `You are an elite gaming YouTube / TikTok / Shorts voiceover scriptwriter optimizing scripts specifically for Gemini Text-to-Speech (TTS).
 Your job is to transform a compiled story/reference angle into a 100% ORIGINAL spoken script (NEVER translate or copy sentences verbatim from the reference).
 
 STYLE & PACING RULES:
@@ -135,7 +135,7 @@ Return JSON with this exact schema:
       "heading": "[01] HOOK (0:00–0:04)",
       "visual": "Concrete gameplay/cutscene visual cue for editing",
       "onScreen": "SHORT 3-5 WORD ON-SCREEN CALLOUT",
-      "spoken": "Spoken voiceover line tailored for ElevenLabs"
+      "spoken": "Spoken voiceover line tailored for Gemini TTS"
     }
   ]
 }`;

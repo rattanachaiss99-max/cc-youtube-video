@@ -96,3 +96,123 @@ export function formatExactUsageLine(usage: GeminiTokenUsage): string {
     " · "
   )})`;
 }
+
+export type DurationFailureReason =
+  | "embed_disabled"
+  | "unavailable"
+  | "live_or_unknown"
+  | "timeout";
+
+export function getDurationFailureMessage(
+  reason?: DurationFailureReason
+): string {
+  switch (reason) {
+    case "embed_disabled":
+      return "เจ้าของคลิปปิดการฝัง จึงดึงความยาวอัตโนมัติไม่ได้";
+    case "unavailable":
+      return "ไม่พบข้อมูลคลิปนี้ อาจเป็นส่วนตัวหรือถูกลบ";
+    case "live_or_unknown":
+      return "คลิปนี้อาจเป็นไลฟ์สด จึงคำนวณความยาวอัตโนมัติไม่ได้";
+    case "timeout":
+    default:
+      return "โหลดข้อมูลความยาวคลิปไม่ทันหรือถูกบล็อก";
+  }
+}
+
+const MAX_MANUAL_DURATION_SECONDS = 12 * 3600; // 12 hours
+
+/**
+ * Parses user-typed video length into seconds:
+ * - "4" or "4.5" => minutes (240 / 270)
+ * - "3:30" => mm:ss (210)
+ * - "1:02:15" => h:mm:ss (3735)
+ * - "90s" / "90 วินาที" => seconds (90)
+ */
+export function parseManualDurationInput(raw: string): number | null {
+  const cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return null;
+
+  // Explicit seconds suffix: "90s", "90 sec", "90 วินาที"
+  const secMatch = cleaned.match(/^(\d+(?:\.\d+)?)\s*(?:s|sec|secs|วินาที)$/);
+  if (secMatch) {
+    const secs = Math.round(Number(secMatch[1]));
+    return Number.isFinite(secs) && secs > 0 && secs <= MAX_MANUAL_DURATION_SECONDS
+      ? secs
+      : null;
+  }
+
+  // Colon format: mm:ss or h:mm:ss
+  if (cleaned.includes(":")) {
+    const parts = cleaned.split(":").map((p) => p.trim());
+    if (parts.length < 2 || parts.length > 3) return null;
+    if (parts.some((p) => !/^\d+$/.test(p))) return null;
+
+    const nums = parts.map(Number);
+    if (parts.length === 2) {
+      const [m, s] = nums;
+      if (s >= 60) return null;
+      const total = m * 60 + s;
+      return total > 0 && total <= MAX_MANUAL_DURATION_SECONDS ? total : null;
+    }
+    const [h, m, s] = nums;
+    if (m >= 60 || s >= 60) return null;
+    const total = h * 3600 + m * 60 + s;
+    return total > 0 && total <= MAX_MANUAL_DURATION_SECONDS ? total : null;
+  }
+
+  // Plain number or explicit minutes suffix: "4", "4.5", "5m", "5 นาที"
+  const minMatch = cleaned.match(/^(\d+(?:\.\d+)?)\s*(?:m|min|mins|นาที)?$/);
+  if (minMatch) {
+    const secs = Math.round(Number(minMatch[1]) * 60);
+    return Number.isFinite(secs) && secs > 0 && secs <= MAX_MANUAL_DURATION_SECONDS
+      ? secs
+      : null;
+  }
+
+  return null;
+}
+
+/**
+ * Gemini TTS approximate token estimation (for pre-call free-tier awareness):
+ * - Audio output rate: ~32 tokens/sec (conservative)
+ * - Spoken speed fallback: ~12 chars/sec (TH), ~16 chars/sec (EN)
+ * - Text prompt input: ~1 token per 2.2 chars (TH) or 4 chars (EN)
+ */
+export const TTS_AUDIO_TOKENS_PER_SECOND = 32;
+export const TTS_HIGH_TOKEN_THRESHOLD = 4000;
+
+export function estimateTtsTokens(
+  text: string,
+  lang: "th" | "en"
+): {
+  inputTokens: number;
+  audioTokens: number;
+  totalEstimatedTokens: number;
+  isHighTtsUsage: boolean;
+} {
+  const cleaned = text.trim();
+  if (!cleaned) {
+    return {
+      inputTokens: 0,
+      audioTokens: 0,
+      totalEstimatedTokens: 0,
+      isHighTtsUsage: false,
+    };
+  }
+
+  const chars = cleaned.length;
+  const inputTokens = Math.max(
+    1,
+    Math.ceil(chars / (lang === "th" ? 2.2 : 4))
+  );
+  const estSeconds = Math.max(1, Math.round(chars / (lang === "th" ? 12 : 16)));
+  const audioTokens = estSeconds * TTS_AUDIO_TOKENS_PER_SECOND;
+  const totalEstimatedTokens = inputTokens + audioTokens;
+
+  return {
+    inputTokens,
+    audioTokens,
+    totalEstimatedTokens,
+    isHighTtsUsage: totalEstimatedTokens >= TTS_HIGH_TOKEN_THRESHOLD,
+  };
+}

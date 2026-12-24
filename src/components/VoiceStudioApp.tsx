@@ -20,6 +20,7 @@ import {
   Settings2,
   SmilePlus,
   Trash2,
+  Volume2,
   X,
   Youtube,
 } from "lucide-react";
@@ -39,6 +40,17 @@ import {
   buildTtsExport,
   serializeScriptToMarkdown,
 } from "@/lib/ttsEngine";
+import {
+  GEMINI_TTS_MODELS,
+  GEMINI_TTS_VOICES,
+  type GeminiTtsModel,
+  type GeminiTtsVoice,
+} from "@/lib/ttsTags";
+import {
+  estimateTtsTokens,
+  formatCompactTokens,
+  type GeminiTokenUsage,
+} from "@/lib/tokenUsage";
 import type {
   BlueprintId,
   ChannelConfig,
@@ -112,10 +124,28 @@ export default function VoiceStudioApp({
   const [selectedScriptId, setSelectedScriptId] = useState<string>("");
   const [showLibrary, setShowLibrary] = useState(false);
   const [showSampleScripts, setShowSampleScripts] = useState(false);
+  const [ttsEnabled, setTtsEnabled] = useState(true);
+  const [showVoiceSelector, setShowVoiceSelector] = useState(false);
 
   const [keepV3Tags, setKeepV3Tags] = useState(
-    initialChannelConfig.voiceProfile.defaultModel === "eleven_v3"
+    (initialChannelConfig.voiceProfile.ttsModel ?? "gemini-3.8-flash-lite-tts") ===
+      "gemini-3.8-flash-tts"
   );
+  const [ttsGeneratingKey, setTtsGeneratingKey] = useState<string | null>(null);
+  const [ttsError, setTtsError] = useState<string | null>(null);
+  const [ttsAudioMap, setTtsAudioMap] = useState<
+    Record<
+      string,
+      {
+        url: string;
+        mimeType: string;
+        voice: GeminiTtsVoice;
+        model: GeminiTtsModel;
+        usage?: GeminiTokenUsage;
+      }
+    >
+  >({});
+  const ttsAudioUrlsRef = useRef<string[]>([]);
   const [openTagPickerBeatId, setOpenTagPickerBeatId] = useState<string | null>(
     null
   );
@@ -252,12 +282,16 @@ export default function VoiceStudioApp({
         const parsedUi = JSON.parse(savedUi) as {
           showLibrary?: boolean;
           showSampleScripts?: boolean;
+          ttsEnabled?: boolean;
         };
         if (typeof parsedUi.showLibrary === "boolean") {
           setShowLibrary(parsedUi.showLibrary);
         }
         if (typeof parsedUi.showSampleScripts === "boolean") {
           setShowSampleScripts(parsedUi.showSampleScripts);
+        }
+        if (typeof parsedUi.ttsEnabled === "boolean") {
+          setTtsEnabled(parsedUi.ttsEnabled);
         }
       }
 
@@ -297,17 +331,29 @@ export default function VoiceStudioApp({
       localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(channelConfig));
       localStorage.setItem(
         UI_PREFS_STORAGE_KEY,
-        JSON.stringify({ showLibrary, showSampleScripts })
+        JSON.stringify({ showLibrary, showSampleScripts, ttsEnabled })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [projects, channelConfig, showLibrary, showSampleScripts, hydrated]);
+  }, [projects, channelConfig, showLibrary, showSampleScripts, ttsEnabled, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
-    setKeepV3Tags(channelConfig.voiceProfile.defaultModel === "eleven_v3");
-  }, [channelConfig.voiceProfile.defaultModel, hydrated]);
+    setKeepV3Tags(
+      (channelConfig.voiceProfile.ttsModel ?? "gemini-3.8-flash-lite-tts") ===
+        "gemini-3.8-flash-tts"
+    );
+  }, [channelConfig.voiceProfile.ttsModel, hydrated]);
+
+  useEffect(() => {
+    const urls = ttsAudioUrlsRef.current;
+    return () => {
+      for (const u of urls) {
+        URL.revokeObjectURL(u);
+      }
+    };
+  }, []);
 
   const currentProject = useMemo(
     () => projects.find((p) => p.slug === selectedGameSlug) ?? projects[0],
@@ -347,6 +393,11 @@ export default function VoiceStudioApp({
     if (!currentScript || !currentProject) return null;
     return buildTtsExport(currentScript, currentProject.glossary, keepV3Tags);
   }, [currentScript, currentProject, keepV3Tags]);
+
+  const fullTtsEstimate = useMemo(() => {
+    if (!currentScript || !ttsResult) return null;
+    return estimateTtsTokens(ttsResult.fullText, currentScript.lang);
+  }, [currentScript, ttsResult]);
 
   const subtitleResult = useMemo(() => {
     if (!currentScript) return null;
@@ -416,7 +467,90 @@ export default function VoiceStudioApp({
     }, 1800);
   }, []);
 
-  // Keyboard shortcut: Ctrl/Cmd + Shift + C copies ElevenLabs full output
+  const handleGenerateTts = useCallback(
+    async (text: string, audioKey: string) => {
+      if (!ttsEnabled || !currentScript || !text.trim()) return;
+      setTtsGeneratingKey(audioKey);
+      setTtsError(null);
+      try {
+        let clientKey = "";
+        try {
+          clientKey =
+            localStorage.getItem("game_voice_studio_gemini_key_v1") ?? "";
+        } catch {
+          // ignore
+        }
+        const voice: GeminiTtsVoice =
+          currentScript.lang === "en"
+            ? channelConfig.voiceProfile.enVoice ?? "Kore"
+            : channelConfig.voiceProfile.thVoice ?? "Kore";
+        const model: GeminiTtsModel =
+          channelConfig.voiceProfile.ttsModel ?? "gemini-3.8-flash-lite-tts";
+
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text,
+            lang: currentScript.lang,
+            voice,
+            model,
+            style: channelConfig.voiceProfile.defaultStyle || currentScript.tone,
+            keepVocalTags: keepV3Tags,
+            apiKey: clientKey || undefined,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          audioBase64?: string;
+          mimeType?: string;
+          voice?: GeminiTtsVoice;
+          model?: GeminiTtsModel;
+          usage?: GeminiTokenUsage;
+          error?: string;
+        };
+        if (!res.ok || !data.audioBase64) {
+          throw new Error(data.error || "สร้างเสียงไม่สำเร็จ กรุณาลองใหม่ครับ");
+        }
+
+        const byteStr = atob(data.audioBase64);
+        const bytes = new Uint8Array(byteStr.length);
+        for (let i = 0; i < byteStr.length; i++) {
+          bytes[i] = byteStr.charCodeAt(i);
+        }
+        const mimeType = data.mimeType || "audio/wav";
+        const blob = new Blob([bytes], { type: mimeType });
+        const objectUrl = URL.createObjectURL(blob);
+        ttsAudioUrlsRef.current.push(objectUrl);
+
+        setTtsAudioMap((prev) => {
+          const old = prev[audioKey];
+          if (old?.url) URL.revokeObjectURL(old.url);
+          return {
+            ...prev,
+            [audioKey]: {
+              url: objectUrl,
+              mimeType,
+              voice: data.voice ?? voice,
+              model: data.model ?? model,
+              usage: data.usage,
+            },
+          };
+        });
+      } catch (err) {
+        setTtsError(
+          err instanceof Error
+            ? err.message
+            : "เกิดข้อผิดพลาดระหว่างสร้างเสียงด้วย Gemini TTS"
+        );
+      } finally {
+        setTtsGeneratingKey(null);
+      }
+    },
+    [ttsEnabled, currentScript, channelConfig.voiceProfile, keepV3Tags]
+  );
+
+  // Keyboard shortcut: Ctrl/Cmd + Shift + C copies full TTS script
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (
@@ -797,6 +931,7 @@ export default function VoiceStudioApp({
     setChannelConfig(initialChannelConfig);
     setShowLibrary(false);
     setShowSampleScripts(false);
+    setTtsEnabled(true);
     setSelectedGameSlug(initialProjects[0]?.slug ?? "silver-palace");
     setSelectedScriptId("");
     setShowResetConfirm(false);
@@ -1119,9 +1254,29 @@ export default function VoiceStudioApp({
                 <button
                   type="button"
                   onClick={() => setActiveTab("settings")}
-                  className="whitespace-nowrap underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+                  title={
+                    guardrailCheck?.over
+                      ? `${guardrailCheck.label} — แตะเพื่อแก้เกณฑ์`
+                      : undefined
+                  }
+                  aria-label={
+                    guardrailCheck?.over
+                      ? `ตั้งค่าเสียง (${guardrailCheck.label})`
+                      : "ตั้งค่าเสียง"
+                  }
+                  className={`inline-flex items-center gap-1 whitespace-nowrap underline underline-offset-4 transition ${
+                    guardrailCheck?.over
+                      ? "text-amber-300 decoration-amber-300/40 hover:text-amber-200 hover:decoration-amber-200/70"
+                      : "decoration-white/15 hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
+                  }`}
                 >
-                  ตั้งค่าเสียง
+                  <span>ตั้งค่าเสียง</span>
+                  {guardrailCheck?.over && (
+                    <AlertTriangle
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
               </div>
             </div>
@@ -1498,7 +1653,7 @@ export default function VoiceStudioApp({
                                   }`}
                                 >
                                   <SmilePlus className="h-3.5 w-3.5" />
-                                  แท็ก v3
+                                  แท็ก TTS
                                 </button>
                                 {convertedBeat && (
                                   <button
@@ -1553,7 +1708,7 @@ export default function VoiceStudioApp({
                                       e.target.value
                                     )
                                   }
-                                  placeholder="เขียนบทพูดสำหรับท่อนนี้... ใช้ ... เพื่อเว้นจังหวะ หรือกดแท็ก v3"
+                                  placeholder="เขียนบทพูดสำหรับท่อนนี้... ใช้ ... เพื่อเว้นจังหวะ หรือกดแท็ก TTS"
                                   className="mt-3 w-full rounded-xl bg-[#0e1118]/90 p-3.5 text-sm leading-relaxed text-[#f2f4f8] placeholder-[#687286] outline-none ring-1 ring-white/[0.04] transition focus:ring-[#e2c275]/55"
                                 />
 
@@ -1691,7 +1846,7 @@ export default function VoiceStudioApp({
                     </div>
                   </section>
 
-                  {/* RIGHT: Live ElevenLabs & Cardboard Output Panel */}
+                  {/* RIGHT: Live Gemini TTS & Cardboard Output Panel */}
                   <aside
                     className={`${
                       mobileStudioPane === "output" ? "block" : "hidden"
@@ -1758,19 +1913,57 @@ export default function VoiceStudioApp({
                             )}
                           </div>
 
-                          {guardrailCheck?.over &&
-                            (outputTab === "full" || outputTab === "beats") && (
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab("settings")}
-                                title={`${guardrailCheck.label} — แตะเพื่อแก้เกณฑ์`}
-                                aria-label={`${guardrailCheck.label} แก้เกณฑ์`}
-                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-amber-300 underline-offset-4 transition hover:underline"
-                              >
-                                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                                <span>เกินเกณฑ์</span>
-                              </button>
-                            )}
+                          {(outputTab === "full" ||
+                            outputTab === "beats") && (
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={ttsEnabled}
+                              aria-label={
+                                ttsEnabled
+                                  ? "ปิดปุ่มสร้างเสียง AI เพื่อกันโทเคนเกิน"
+                                  : "เปิดปุ่มสร้างเสียง AI"
+                              }
+                              title={
+                                ttsEnabled
+                                  ? "คลิกเพื่อปิดปุ่มที่ใช้โทเคน AI ชั่วคราว"
+                                  : "คลิกเพื่อเปิดใช้งานปุ่มสร้างเสียง AI อีกครั้ง"
+                              }
+                              onClick={() => {
+                                setTtsEnabled((prev) => !prev);
+                                setTtsError(null);
+                              }}
+                              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[11px] font-medium text-[#c5ccda] transition hover:text-[#f2f4f8]"
+                            >
+                                <span
+                                  className={
+                                    ttsEnabled
+                                      ? "text-[#e2c275]"
+                                      : "text-[#8d97ab]"
+                                  }
+                                >
+                                  {ttsEnabled
+                                    ? "สร้างเสียง AI"
+                                    : "ปิดใช้โทเคน"}
+                                </span>
+                                <span
+                                  aria-hidden="true"
+                                  className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition ${
+                                    ttsEnabled
+                                      ? "border-[#e2c275]/60 bg-[#e2c275]/25"
+                                      : "border-white/15 bg-white/[0.06]"
+                                  }`}
+                                >
+                                  <span
+                                    className={`inline-block h-2.5 w-2.5 rounded-full transition-transform ${
+                                      ttsEnabled
+                                        ? "translate-x-3.5 bg-[#e2c275]"
+                                        : "translate-x-0.5 bg-[#7d879b]"
+                                    }`}
+                                  />
+                              </span>
+                            </button>
+                          )}
                         </div>
 
                         {/* Output Mode Underline Tabs (Always Single Row) */}
@@ -1801,30 +1994,50 @@ export default function VoiceStudioApp({
                           ))}
                         </div>
 
-                        {/* Output: Full ElevenLabs */}
+                        {/* Output: Full Gemini TTS */}
                         {outputTab === "full" && (
                           <>
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  handleCopy(ttsResult.fullText, "full-tts")
+                                disabled={
+                                  !ttsEnabled ||
+                                  !ttsResult.fullText ||
+                                  ttsGeneratingKey === `${currentScript.id}:full`
                                 }
-                                title="คีย์ลัด Ctrl/Cmd + Shift + C"
-                                className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2c275] px-4 py-2.5 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#ecd291] active:scale-[0.99]"
+                                title={
+                                  !ttsEnabled
+                                    ? "ปิดใช้งานชั่วคราว (เปิดสวิตช์สร้างเสียง AI ด้านบนเพื่อใช้งาน)"
+                                    : "สร้างเสียง Gemini TTS เต็มเรื่อง"
+                                }
+                                onClick={() =>
+                                  handleGenerateTts(
+                                    ttsResult.fullText,
+                                    `${currentScript.id}:full`
+                                  )
+                                }
+                                className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2c275] px-4 py-2.5 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#ecd291] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-[#7d879b]"
                               >
-                                {copiedKey === "full-tts" ? (
+                                {ttsGeneratingKey ===
+                                `${currentScript.id}:full` ? (
                                   <>
-                                    <Check className="h-4 w-4 shrink-0" />
+                                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                                     <span className="truncate">
-                                      คัดลอกแล้ว พร้อมวางใน ElevenLabs
+                                      กำลังสร้างเสียง...
+                                    </span>
+                                  </>
+                                ) : !ttsEnabled ? (
+                                  <>
+                                    <Volume2 className="h-4 w-4 shrink-0" />
+                                    <span className="truncate">
+                                      ปิดสร้างเสียง (กันโทเคนเกิน)
                                     </span>
                                   </>
                                 ) : (
                                   <>
-                                    <Copy className="h-4 w-4 shrink-0" />
+                                    <Volume2 className="h-4 w-4 shrink-0" />
                                     <span className="truncate">
-                                      คัดลอกสำหรับ ElevenLabs
+                                      สร้างเสียง Gemini TTS
                                     </span>
                                   </>
                                 )}
@@ -1832,8 +2045,23 @@ export default function VoiceStudioApp({
                               <button
                                 type="button"
                                 onClick={() =>
+                                  handleCopy(ttsResult.fullText, "full-tts")
+                                }
+                                aria-label="คัดลอกข้อความ"
+                                title="คัดลอกข้อความ (Ctrl/Cmd + Shift + C)"
+                                className="shrink-0 rounded-xl border border-white/10 p-2.5 text-[#c5ccda] transition hover:border-[#e2c275]/50 hover:text-[#e2c275]"
+                              >
+                                {copiedKey === "full-tts" ? (
+                                  <Check className="h-4 w-4 text-emerald-400" />
+                                ) : (
+                                  <Copy className="h-4 w-4" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
                                   downloadTextFile(
-                                    `${currentScript.id}_elevenlabs.txt`,
+                                    `${currentScript.id}_tts.txt`,
                                     ttsResult.fullText
                                   )
                                 }
@@ -1845,6 +2073,210 @@ export default function VoiceStudioApp({
                               </button>
                             </div>
 
+                            {/* Compact Voice / Model summary row + expandable selectors */}
+                            {(() => {
+                              const activeVoiceId =
+                                currentScript.lang === "en"
+                                  ? channelConfig.voiceProfile.enVoice ?? "Kore"
+                                  : channelConfig.voiceProfile.thVoice ?? "Kore";
+                              const activeModelId =
+                                channelConfig.voiceProfile.ttsModel ??
+                                "gemini-3.8-flash-lite-tts";
+                              const activeVoice =
+                                GEMINI_TTS_VOICES.find(
+                                  (v) => v.id === activeVoiceId
+                                ) ?? GEMINI_TTS_VOICES[0];
+                              const activeModel =
+                                GEMINI_TTS_MODELS.find(
+                                  (m) => m.id === activeModelId
+                                ) ?? GEMINI_TTS_MODELS[0];
+                              const isExpanded =
+                                showVoiceSelector && ttsEnabled;
+
+                              return (
+                                <div className="flex flex-col gap-2">
+                                  <div className="flex items-center justify-between gap-3 text-xs">
+                                    <button
+                                      type="button"
+                                      disabled={!ttsEnabled}
+                                      aria-expanded={isExpanded}
+                                      onClick={() =>
+                                        setShowVoiceSelector((prev) => !prev)
+                                      }
+                                      className="inline-flex min-w-0 items-center gap-1.5 text-left text-[#c5ccda] transition hover:text-[#e2c275] disabled:cursor-not-allowed disabled:opacity-45"
+                                    >
+                                      <span className="truncate font-medium text-[#e4e8f0]">
+                                        {activeVoice.label}
+                                      </span>
+                                      <span
+                                        className="text-[#4e5769]"
+                                        aria-hidden="true"
+                                      >
+                                        ·
+                                      </span>
+                                      <span className="truncate text-[#9aa3b5]">
+                                        {activeModel.shortLabel}
+                                      </span>
+                                      <ChevronDown
+                                        className={`h-3.5 w-3.5 shrink-0 text-[#8d97ab] transition-transform ${
+                                          isExpanded ? "rotate-180" : ""
+                                        }`}
+                                        aria-hidden="true"
+                                      />
+                                    </button>
+
+                                    {fullTtsEstimate &&
+                                      fullTtsEstimate.totalEstimatedTokens >
+                                        0 && (
+                                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums text-[11px] text-[#8d97ab]">
+                                          <span>
+                                            ~
+                                            {formatCompactTokens(
+                                              fullTtsEstimate.totalEstimatedTokens
+                                            )}{" "}
+                                            โทเคน
+                                          </span>
+                                          {fullTtsEstimate.isHighTtsUsage && (
+                                            <span
+                                              title="บทพูดยาว — อาจใช้โทเคนสูงในเวอร์ชันฟรี แนะนำสร้างทีละท่อน"
+                                              aria-label="บทพูดยาว อาจใช้โทเคนสูงในเวอร์ชันฟรี"
+                                              className="inline-flex cursor-help items-center text-amber-300"
+                                            >
+                                              <AlertTriangle className="h-3.5 w-3.5" />
+                                            </span>
+                                          )}
+                                        </span>
+                                      )}
+                                  </div>
+
+                                  {isExpanded && (
+                                    <div className="grid grid-cols-1 gap-2 rounded-xl border border-white/[0.08] bg-[#0e1118] p-2.5 sm:grid-cols-2">
+                                      <label className="flex flex-col gap-1 text-[11px] text-[#8d97ab]">
+                                        <span>เสียงผู้บรรยาย</span>
+                                        <select
+                                          aria-label="เลือกเสียงผู้บรรยาย"
+                                          value={activeVoiceId}
+                                          onChange={(e) => {
+                                            const nextVoice = e.target
+                                              .value as GeminiTtsVoice;
+                                            setChannelConfig((prev) => ({
+                                              ...prev,
+                                              voiceProfile: {
+                                                ...prev.voiceProfile,
+                                                ...(currentScript.lang === "en"
+                                                  ? { enVoice: nextVoice }
+                                                  : { thVoice: nextVoice }),
+                                              },
+                                            }));
+                                          }}
+                                          className="w-full rounded-lg border border-white/10 bg-[#11141c] px-2.5 py-1.5 text-xs text-[#e4e8f0] outline-none transition focus:border-[#e2c275]/60"
+                                        >
+                                          {GEMINI_TTS_VOICES.map((v) => (
+                                            <option
+                                              key={v.id}
+                                              value={v.id}
+                                              className="bg-[#11141c]"
+                                            >
+                                              เสียง {v.label} ({v.hintTh})
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </label>
+                                      <label className="flex flex-col gap-1 text-[11px] text-[#8d97ab]">
+                                        <span>โมเดลเสียง</span>
+                                        <select
+                                          aria-label="เลือกโมเดลเสียง"
+                                          value={activeModelId}
+                                          onChange={(e) => {
+                                            const nextModel = e.target
+                                              .value as GeminiTtsModel;
+                                            setChannelConfig((prev) => ({
+                                              ...prev,
+                                              voiceProfile: {
+                                                ...prev.voiceProfile,
+                                                ttsModel: nextModel,
+                                              },
+                                            }));
+                                          }}
+                                          className="w-full rounded-lg border border-white/10 bg-[#11141c] px-2.5 py-1.5 text-xs text-[#e4e8f0] outline-none transition focus:border-[#e2c275]/60"
+                                        >
+                                          {GEMINI_TTS_MODELS.map((m) => (
+                                            <option
+                                              key={m.id}
+                                              value={m.id}
+                                              className="bg-[#11141c]"
+                                            >
+                                              {m.shortLabel}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </label>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
+
+                            {!ttsEnabled && (
+                              <p className="text-[11px] text-[#8d97ab]">
+                                ปิดปุ่มใช้โทเคนไว้ชั่วคราว — คัดลอกและดาวน์โหลด .txt/.md ยังใช้ได้ปกติ
+                              </p>
+                            )}
+
+                            {/* Inline Error */}
+                            {ttsError && (
+                              <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+                                {ttsError}
+                              </div>
+                            )}
+
+                            {/* Generated Full Audio Player */}
+                            {ttsAudioMap[`${currentScript.id}:full`] && (
+                              <div className="rounded-xl border border-[#e2c275]/25 bg-[#0e1118] p-3">
+                                <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-[#9aa3b5]">
+                                  <span>
+                                    เสียง{" "}
+                                    <span className="font-medium text-[#f2f4f8]">
+                                      {
+                                        ttsAudioMap[`${currentScript.id}:full`]
+                                          .voice
+                                      }
+                                    </span>
+                                    {ttsAudioMap[`${currentScript.id}:full`]
+                                      .usage && (
+                                      <span className="ml-2 tabular-nums text-[#7d879b]">
+                                        ·{" "}
+                                        {ttsAudioMap[
+                                          `${currentScript.id}:full`
+                                        ].usage!.totalTokens.toLocaleString(
+                                          "en-US"
+                                        )}{" "}
+                                        โทเคน
+                                      </span>
+                                    )}
+                                  </span>
+                                  <a
+                                    href={
+                                      ttsAudioMap[`${currentScript.id}:full`]
+                                        .url
+                                    }
+                                    download={`${currentScript.id}.wav`}
+                                    className="inline-flex shrink-0 items-center gap-1 font-medium text-[#e2c275] underline decoration-[#e2c275]/40 underline-offset-4 transition hover:text-[#ecd291]"
+                                  >
+                                    <Download className="h-3 w-3" />
+                                    ดาวน์โหลด .wav
+                                  </a>
+                                </div>
+                                <audio
+                                  controls
+                                  src={
+                                    ttsAudioMap[`${currentScript.id}:full`].url
+                                  }
+                                  className="h-9 w-full"
+                                />
+                              </div>
+                            )}
+
                             <div className="flex items-center justify-between gap-3">
                               <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#9aa3b5] transition hover:text-[#e4e8f0]">
                                 <input
@@ -1855,7 +2287,7 @@ export default function VoiceStudioApp({
                                   }
                                   className="accent-[#e2c275]"
                                 />
-                                เก็บแท็ก v3
+                                เก็บแท็ก TTS
                               </label>
 
                               {ttsResult.fullText && (
@@ -1910,7 +2342,7 @@ export default function VoiceStudioApp({
                               )
                             ) : (
                               <div className="rounded-xl bg-[#0e1118] p-3.5 text-sm leading-relaxed text-[#7d879b] ring-1 ring-white/[0.06] sm:p-4">
-                                เริ่มพิมพ์บทพูดด้านซ้ายเพื่อดูข้อความสำหรับวางใน ElevenLabs
+                                เริ่มพิมพ์บทพูดด้านซ้ายเพื่อเตรียมสร้างเสียงด้วย Gemini TTS
                               </div>
                             )}
 
@@ -1939,7 +2371,7 @@ export default function VoiceStudioApp({
                                             ? `คำอ่าน Glossary ${ttsResult.appliedTerms.length} คำ`
                                             : null,
                                           ttsResult.detectedV3Tags.length > 0
-                                            ? `แท็ก v3 ${ttsResult.detectedV3Tags.length} ตัว`
+                                            ? `แท็ก TTS ${ttsResult.detectedV3Tags.length} ตัว`
                                             : null,
                                           guardrailCheck && !guardrailCheck.over
                                             ? guardrailCheck.label
@@ -1979,11 +2411,11 @@ export default function VoiceStudioApp({
                                     {ttsResult.detectedV3Tags.length > 0 && (
                                       <p className="text-xs leading-relaxed text-[#8d97ab]">
                                         <span className="text-[#c5ccda]">
-                                          แท็ก v3 ({ttsResult.detectedV3Tags.length}):{" "}
+                                          แท็ก TTS ({ttsResult.detectedV3Tags.length}):{" "}
                                         </span>
                                         {keepV3Tags
                                           ? ttsResult.detectedV3Tags.join(" · ")
-                                          : "ตัดออกอัตโนมัติสำหรับโมเดล v2/Flash"}
+                                          : "ตัดออกอัตโนมัติสำหรับโหมด Lite"}
                                       </p>
                                     )}
 
@@ -2040,7 +2472,7 @@ export default function VoiceStudioApp({
                                   }
                                   className="accent-[#e2c275]"
                                 />
-                                เก็บแท็ก v3
+                                เก็บแท็ก TTS
                               </label>
 
                               {ttsResult.beats.length > 1 &&
@@ -2074,6 +2506,18 @@ export default function VoiceStudioApp({
                                   );
                                 })()}
                             </div>
+
+                            {!ttsEnabled && (
+                              <p className="text-[11px] text-[#8d97ab]">
+                                ปิดปุ่มสร้างเสียงทีละท่อนไว้ชั่วคราว — คัดลอกท่อนยังใช้ได้ปกติ
+                              </p>
+                            )}
+
+                            {ttsError && (
+                              <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+                                {ttsError}
+                              </div>
+                            )}
 
                             <div className="flex flex-col gap-2.5 lg:max-h-[56vh] lg:overflow-y-auto lg:pr-1">
                               {ttsResult.beats.map((b) => {
@@ -2110,28 +2554,122 @@ export default function VoiceStudioApp({
                                         </span>
                                       </button>
 
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleCopy(b.text, `panel-${b.id}`)
-                                        }
-                                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] font-medium text-[#e4e8f0] transition hover:border-[#e2c275]/50 hover:text-[#e2c275]"
-                                      >
-                                        {isCopied ? (
-                                          <>
-                                            <Check className="h-3 w-3 text-emerald-400" />
-                                            <span>คัดลอกแล้ว</span>
-                                          </>
-                                        ) : (
-                                          <>
-                                            <Copy className="h-3 w-3" />
-                                            <span className="tabular-nums">
-                                              คัดลอก · {b.stats.chars}
-                                            </span>
-                                          </>
-                                        )}
-                                      </button>
+                                      <div className="flex shrink-0 items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          disabled={
+                                            !ttsEnabled ||
+                                            !b.text.trim() ||
+                                            ttsGeneratingKey ===
+                                              `${currentScript.id}:${b.id}`
+                                          }
+                                          onClick={() =>
+                                            handleGenerateTts(
+                                              b.text,
+                                              `${currentScript.id}:${b.id}`
+                                            )
+                                          }
+                                          aria-label={
+                                            !ttsEnabled
+                                              ? "ปิดใช้งานสร้างเสียงท่อนนี้"
+                                              : "สร้างเสียงท่อนนี้"
+                                          }
+                                          title={
+                                            !ttsEnabled
+                                              ? "ปิดใช้งานชั่วคราวเพื่อกันโทเคนเกิน"
+                                              : `สร้างเสียง Gemini TTS ท่อนนี้ (~${formatCompactTokens(
+                                                  estimateTtsTokens(
+                                                    b.text,
+                                                    currentScript.lang
+                                                  ).totalEstimatedTokens
+                                                )} โทเคน)`
+                                          }
+                                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#e2c275]/35 bg-[#e2c275]/10 px-2 py-1 text-[11px] font-medium text-[#e2c275] transition hover:bg-[#e2c275]/20 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/[0.04] disabled:text-[#7d879b] disabled:opacity-60"
+                                        >
+                                          {ttsGeneratingKey ===
+                                          `${currentScript.id}:${b.id}` ? (
+                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                          ) : (
+                                            <Volume2 className="h-3 w-3" />
+                                          )}
+                                          <span className="hidden sm:inline">
+                                            เสียง
+                                          </span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleCopy(b.text, `panel-${b.id}`)
+                                          }
+                                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] font-medium text-[#e4e8f0] transition hover:border-[#e2c275]/50 hover:text-[#e2c275]"
+                                        >
+                                          {isCopied ? (
+                                            <>
+                                              <Check className="h-3 w-3 text-emerald-400" />
+                                              <span>คัดลอกแล้ว</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Copy className="h-3 w-3" />
+                                              <span className="tabular-nums">
+                                                คัดลอก · {b.stats.chars}
+                                              </span>
+                                            </>
+                                          )}
+                                        </button>
+                                      </div>
                                     </div>
+
+                                    {ttsAudioMap[
+                                      `${currentScript.id}:${b.id}`
+                                    ] && (
+                                      <div className="border-t border-white/[0.06] bg-[#0b0d12]/60 px-3.5 py-2.5">
+                                        <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#8d97ab]">
+                                          <span>
+                                            เสียง{" "}
+                                            {
+                                              ttsAudioMap[
+                                                `${currentScript.id}:${b.id}`
+                                              ].voice
+                                            }
+                                            {ttsAudioMap[
+                                              `${currentScript.id}:${b.id}`
+                                            ].usage && (
+                                              <span className="ml-2 tabular-nums text-[#7d879b]">
+                                                ·{" "}
+                                                {ttsAudioMap[
+                                                  `${currentScript.id}:${b.id}`
+                                                ].usage!.totalTokens.toLocaleString(
+                                                  "en-US"
+                                                )}{" "}
+                                                โทเคน
+                                              </span>
+                                            )}
+                                          </span>
+                                          <a
+                                            href={
+                                              ttsAudioMap[
+                                                `${currentScript.id}:${b.id}`
+                                              ].url
+                                            }
+                                            download={`${currentScript.id}_${b.id}.wav`}
+                                            className="inline-flex items-center gap-1 text-[#e2c275] hover:underline"
+                                          >
+                                            <Download className="h-3 w-3" />
+                                            .wav
+                                          </a>
+                                        </div>
+                                        <audio
+                                          controls
+                                          src={
+                                            ttsAudioMap[
+                                              `${currentScript.id}:${b.id}`
+                                            ].url
+                                          }
+                                          className="h-8 w-full"
+                                        />
+                                      </div>
+                                    )}
 
                                     {isExpanded ? (
                                       <p className="border-t border-white/[0.06] px-3.5 py-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#f2f4f8] [overflow-wrap:anywhere]">

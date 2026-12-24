@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     const videoTitle = oembed?.title ?? "";
     const videoAuthor = oembed?.author_name ?? "";
 
-    const systemInstruction = `You are a gaming research specialist bootstrapping a brand-new Game Cartridge inside a bilingual (Thai + English) ElevenLabs voiceover studio.
+    const systemInstruction = `You are a gaming research specialist bootstrapping a brand-new Game Cartridge inside a bilingual (Thai + English) Gemini TTS voiceover studio.
 You are directly WATCHING and LISTENING to a public YouTube video about a video game (e.g., official trailer, gameplay showcase, beginner guide, or lore breakdown).
 
 Your mission:
@@ -59,7 +59,7 @@ Your mission:
    - ## 4. มุมคอนเทนต์ที่น่าทำคลิป (3–4 short content angles based on this video)
 3. Extract a high-value Pronunciation Glossary ("glossary") of 15 to 28 key game-specific proper nouns and mechanics terms (game title, world/city names, character names, factions, currencies, combat terms) with:
    - "source": exact official English spelling (e.g., "Silvernia", "Parry", "Wuthering Waves")
-   - "th_tts": natural Thai phonetic pronunciation so ElevenLabs Thai TTS pronounces it cleanly without stuttering (e.g., "ซิลเวอร์เนีย", "แพร์รี่", "วูเธอริง เวฟส์")
+   - "th_tts": natural Thai phonetic pronunciation so Gemini Thai TTS pronounces it cleanly without stuttering (e.g., "ซิลเวอร์เนีย", "แพร์รี่", "วูเธอริง เวฟส์")
    - "en_tts": crisp English phonetic or clean reading (e.g., "Silver-nee-ah", "Parry")
 
 CRITICAL RULES:
@@ -81,7 +81,7 @@ Watch and listen to the attached YouTube video carefully, then return STRICT JSO
   "glossary": [
     {
       "source": "ExactTerm",
-      "th_tts": "คำอ่านภาษาไทยสำหรับ ElevenLabs",
+      "th_tts": "คำอ่านภาษาไทยสำหรับ Gemini TTS",
       "en_tts": "Clean English reading"
     }
   ]

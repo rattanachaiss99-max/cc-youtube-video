@@ -3,6 +3,12 @@
 import React, { useRef, useState } from "react";
 import { Check, Download, RotateCcw, Upload } from "lucide-react";
 import AutoResizeTextarea from "@/components/AutoResizeTextarea";
+import {
+  GEMINI_TTS_MODELS,
+  GEMINI_TTS_VOICES,
+  type GeminiTtsModel,
+  type GeminiTtsVoice,
+} from "@/lib/ttsTags";
 import type { ChannelConfig, GameProject, StudioBackupBundle } from "@/lib/types";
 
 interface Props {
@@ -119,142 +125,77 @@ export default function ChannelSettingsTab({
 
       {/* Main Single-Elevation Settings Panel */}
       <div className="divide-y divide-white/[0.08] rounded-2xl border border-white/[0.08] bg-[#11141c] px-5 sm:px-6">
-        {/* 1. Voice Profile */}
+        {/* 1. Gemini TTS Voice Profile */}
         <section className="py-6">
           <h3 className="text-sm font-semibold text-[#f2f4f8]">
-            01. โปรไฟล์เสียง ElevenLabs ประจำช่อง
+            01. โปรไฟล์เสียง Gemini TTS ประจำช่อง
           </h3>
           <p className="mt-1 text-xs text-[#8d97ab]">
-            กำหนดชื่อเสียง โมเดลหลัก และจังหวะพูดสำหรับคลิปสั้น/ยาว
+            เลือกเสียงผู้บรรยาย โมเดลสร้างเสียง และโทนการพูดหลักสำหรับสร้างไฟล์ .wav
           </p>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className={labelCls}>ชื่อเสียงภาษาไทย</label>
-              <input
-                type="text"
-                value={config.voiceProfile.thVoiceName}
-                onChange={(e) => updateVoice("thVoiceName", e.target.value)}
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>ElevenLabs Voice ID (ไทย)</label>
-              <input
-                type="text"
-                value={config.voiceProfile.thVoiceId}
-                onChange={(e) => updateVoice("thVoiceId", e.target.value)}
-                placeholder="เช่น 21m00Tcm4TlvDq8ikWAM"
-                className={`${inputCls} font-mono`}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>ชื่อเสียงภาษาอังกฤษ</label>
-              <input
-                type="text"
-                value={config.voiceProfile.enVoiceName}
-                onChange={(e) => updateVoice("enVoiceName", e.target.value)}
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>ElevenLabs Voice ID (อังกฤษ)</label>
-              <input
-                type="text"
-                value={config.voiceProfile.enVoiceId}
-                onChange={(e) => updateVoice("enVoiceId", e.target.value)}
-                placeholder="เช่น pNInz6obpgDQGcFmaJgB"
-                className={`${inputCls} font-mono`}
-              />
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-5">
-            <div className="col-span-2 sm:col-span-1">
-              <label className={labelCls}>โมเดลหลัก</label>
+              <label className={labelCls}>เสียงภาษาไทย (TH)</label>
               <select
-                value={config.voiceProfile.defaultModel}
+                value={config.voiceProfile.thVoice ?? "Kore"}
                 onChange={(e) =>
-                  updateVoice(
-                    "defaultModel",
-                    e.target.value as ChannelConfig["voiceProfile"]["defaultModel"]
-                  )
+                  updateVoice("thVoice", e.target.value as GeminiTtsVoice)
                 }
                 className={inputCls}
               >
-                <option value="eleven_multilingual_v2" className="bg-[#11141c]">
-                  Multilingual v2
-                </option>
-                <option value="eleven_v3" className="bg-[#11141c]">
-                  Eleven v3
-                </option>
-                <option value="eleven_flash_v2_5" className="bg-[#11141c]">
-                  Flash v2.5
-                </option>
+                {GEMINI_TTS_VOICES.map((v) => (
+                  <option key={v.id} value={v.id} className="bg-[#11141c]">
+                    {v.label} — {v.hintTh}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
-              <label className={labelCls}>ความเร็วคลิปสั้น</label>
-              <input
-                type="number"
-                step="0.02"
-                min="0.7"
-                max="1.3"
-                value={config.voiceProfile.shortSpeed}
+              <label className={labelCls}>เสียงภาษาอังกฤษ (EN)</label>
+              <select
+                value={config.voiceProfile.enVoice ?? "Kore"}
                 onChange={(e) =>
-                  updateVoice("shortSpeed", parseFloat(e.target.value) || 1.08)
+                  updateVoice("enVoice", e.target.value as GeminiTtsVoice)
                 }
-                className={numInputCls}
-              />
+                className={inputCls}
+              >
+                {GEMINI_TTS_VOICES.map((v) => (
+                  <option key={v.id} value={v.id} className="bg-[#11141c]">
+                    {v.label} — {v.hintTh}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
-              <label className={labelCls}>Stability สั้น</label>
-              <input
-                type="number"
-                step="0.05"
-                min="0.1"
-                max="1"
-                value={config.voiceProfile.shortStability}
-                onChange={(e) =>
-                  updateVoice(
-                    "shortStability",
-                    parseFloat(e.target.value) || 0.4
-                  )
+              <label className={labelCls}>โมเดล Gemini TTS</label>
+              <select
+                value={
+                  config.voiceProfile.ttsModel ?? "gemini-3.8-flash-lite-tts"
                 }
-                className={numInputCls}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>ความเร็วคลิปยาว</label>
-              <input
-                type="number"
-                step="0.02"
-                min="0.7"
-                max="1.3"
-                value={config.voiceProfile.longSpeed}
                 onChange={(e) =>
-                  updateVoice("longSpeed", parseFloat(e.target.value) || 1.04)
+                  updateVoice("ttsModel", e.target.value as GeminiTtsModel)
                 }
-                className={numInputCls}
-              />
+                className={inputCls}
+              >
+                {GEMINI_TTS_MODELS.map((m) => (
+                  <option key={m.id} value={m.id} className="bg-[#11141c]">
+                    {m.label}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div>
-              <label className={labelCls}>Stability ยาว</label>
-              <input
-                type="number"
-                step="0.05"
-                min="0.1"
-                max="1"
-                value={config.voiceProfile.longStability}
-                onChange={(e) =>
-                  updateVoice(
-                    "longStability",
-                    parseFloat(e.target.value) || 0.5
-                  )
-                }
-                className={numInputCls}
-              />
-            </div>
+          </div>
+
+          <div className="mt-4">
+            <label className={labelCls}>สไตล์การพูดเริ่มต้น (Style Prompt)</label>
+            <input
+              type="text"
+              value={config.voiceProfile.defaultStyle ?? ""}
+              onChange={(e) => updateVoice("defaultStyle", e.target.value)}
+              placeholder="เช่น Clear, energetic gaming guide narrator, friendly and crisp pacing"
+              className={inputCls}
+            />
           </div>
         </section>
 

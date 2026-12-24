@@ -1,11 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  estimateTtsTokens,
   estimateVideoTokens,
   formatCompactTokens,
   formatDurationLabel,
   formatExactUsageLine,
+  getDurationFailureMessage,
   normalizeUsageMetadata,
+  parseManualDurationInput,
 } from "./tokenUsage";
 
 test("estimateVideoTokens calculates video tokens and long-video warning threshold", () => {
@@ -55,3 +58,41 @@ test("normalizeUsageMetadata and formatExactUsageLine format real Gemini usage c
     "ใช้จริง 82,410 โทเคน (เข้า 78,200 · ออก 3,210 · คิด 1,000)"
   );
 });
+
+test("parseManualDurationInput handles minutes, mm:ss, h:mm:ss, seconds, and rejects invalid values", () => {
+  assert.equal(parseManualDurationInput("4"), 240);
+  assert.equal(parseManualDurationInput("4.5"), 270);
+  assert.equal(parseManualDurationInput("5 นาที"), 300);
+  assert.equal(parseManualDurationInput("3:30"), 210);
+  assert.equal(parseManualDurationInput("1:02:15"), 3735);
+  assert.equal(parseManualDurationInput("90s"), 90);
+  assert.equal(parseManualDurationInput("45 วินาที"), 45);
+  assert.equal(parseManualDurationInput(""), null);
+  assert.equal(parseManualDurationInput("0"), null);
+  assert.equal(parseManualDurationInput("abc"), null);
+  assert.equal(parseManualDurationInput("1:99"), null);
+});
+
+test("getDurationFailureMessage returns clear Thai reason messages", () => {
+  assert.ok(getDurationFailureMessage("embed_disabled").includes("ปิดการฝัง"));
+  assert.ok(getDurationFailureMessage("unavailable").includes("ส่วนตัว"));
+  assert.ok(getDurationFailureMessage("live_or_unknown").includes("ไลฟ์สด"));
+  assert.ok(getDurationFailureMessage("timeout").includes("ไม่ทัน"));
+});
+
+test("estimateTtsTokens calculates input + audio tokens and high-usage threshold", () => {
+  const empty = estimateTtsTokens("   ", "en");
+  assert.equal(empty.totalEstimatedTokens, 0);
+  assert.equal(empty.isHighTtsUsage, false);
+
+  const shortEn = estimateTtsTokens("Hello world, this is a quick guide!", "en");
+  assert.ok(shortEn.inputTokens > 0);
+  assert.ok(shortEn.audioTokens > 0);
+  assert.equal(shortEn.totalEstimatedTokens, shortEn.inputTokens + shortEn.audioTokens);
+  assert.equal(shortEn.isHighTtsUsage, false);
+
+  const longTh = estimateTtsTokens("ก".repeat(2500), "th");
+  assert.equal(longTh.isHighTtsUsage, true);
+  assert.ok(longTh.totalEstimatedTokens >= 4000);
+});
+

@@ -1,3 +1,5 @@
+import type { GeminiTtsModel, GeminiTtsVoice } from "./ttsTags";
+
 export type ScriptLang = "th" | "en";
 export type ScriptFormat = "short" | "long";
 
@@ -18,6 +20,10 @@ export interface ChannelConfig {
     enVoiceName: string;
     enVoiceId: string;
     defaultModel: "eleven_multilingual_v2" | "eleven_v3" | "eleven_flash_v2_5";
+    ttsModel?: GeminiTtsModel;
+    thVoice?: GeminiTtsVoice;
+    enVoice?: GeminiTtsVoice;
+    defaultStyle?: string;
     shortSpeed: number;
     shortStability: number;
     shortSimilarity: number;

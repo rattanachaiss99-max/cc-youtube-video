@@ -142,7 +142,7 @@ STRICT CONSTRAINTS:
 - Keep total "updatedFactsMarkdown" crisp and high-density: between 1,800 and 5,000 characters so it never gets truncated in script prompts!
 - Preserve valuable existing facts that are still valid; only remove/replace what is outdated or redundant.
 - Return 3 to 5 crisp Thai bullet points in "changeSummary" describing what was added, updated, or cleaned up.
-- In "suggestedGlossary", include ONLY new proper nouns/mechanics not already in Existing Glossary Terms (with clean Thai TTS phonetic reading for ElevenLabs).
+- In "suggestedGlossary", include ONLY new proper nouns/mechanics not already in Existing Glossary Terms (with clean Thai TTS phonetic reading for Gemini TTS).
 - Output STRICT valid JSON only.`;
 
     const mergeUserPrompt = `Game: ${gameName}
@@ -166,7 +166,7 @@ Return STRICT JSON matching this exact schema:
   "suggestedGlossary": [
     {
       "source": "NewGameTerm",
-      "th_tts": "คำอ่านไทยสำหรับ ElevenLabs",
+      "th_tts": "คำอ่านไทยสำหรับ Gemini TTS",
       "en_tts": "Clean English reading"
     }
   ]

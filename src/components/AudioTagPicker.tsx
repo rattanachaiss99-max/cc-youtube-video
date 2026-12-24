@@ -3,9 +3,9 @@
 import React, { useState } from "react";
 import { X } from "lucide-react";
 import {
-  ELEVENLABS_V3_TAG_CATEGORIES,
-  type TagCategoryKey,
-} from "@/lib/elevenLabsTags";
+  GEMINI_TTS_TAG_CATEGORIES,
+  type TtsTagCategoryKey,
+} from "@/lib/ttsTags";
 
 interface Props {
   onInsertTag: (tag: string) => void;
@@ -13,17 +13,17 @@ interface Props {
 }
 
 export default function AudioTagPicker({ onInsertTag, onClose }: Props) {
-  const [activeCat, setActiveCat] = useState<TagCategoryKey>("emotion");
+  const [activeCat, setActiveCat] = useState<TtsTagCategoryKey>("vocal");
 
   const currentCat =
-    ELEVENLABS_V3_TAG_CATEGORIES.find((c) => c.key === activeCat) ??
-    ELEVENLABS_V3_TAG_CATEGORIES[0];
+    GEMINI_TTS_TAG_CATEGORIES.find((c) => c.key === activeCat) ??
+    GEMINI_TTS_TAG_CATEGORIES[0];
 
   return (
     <div className="mt-3 border-t border-white/[0.08] pt-3">
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-[#9aa3b5]">
-          แทรกแท็กเสียง Eleven v3 ตรงเคอร์เซอร์
+          แทรกแท็ก Gemini TTS ตรงเคอร์เซอร์
         </span>
         {onClose && (
           <button
@@ -38,7 +38,7 @@ export default function AudioTagPicker({ onInsertTag, onClose }: Props) {
       </div>
 
       <div className="no-scrollbar mb-3 flex items-center gap-4 overflow-x-auto border-b border-white/[0.06]">
-        {ELEVENLABS_V3_TAG_CATEGORIES.map((cat) => {
+        {GEMINI_TTS_TAG_CATEGORIES.map((cat) => {
           const active = cat.key === activeCat;
           return (
             <button

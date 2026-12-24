@@ -19,14 +19,15 @@ import type {
 } from "@/app/api/analyze-story/route";
 import type { RefineFactsResponse } from "@/app/api/refine-facts/route";
 import { formatVoicePreset } from "@/lib/blueprints";
-import { getRecommendedTagsForTone } from "@/lib/elevenLabsTags";
+import { getRecommendedTagsForTone } from "@/lib/ttsTags";
 import {
-  formatCompactTokens,
-  formatDurationLabel,
-  formatExactUsageLine,
+  estimateVideoTokens,
+  type DurationFailureReason,
   type GeminiTokenUsage,
 } from "@/lib/tokenUsage";
 import { extractYouTubeId } from "@/lib/youtube";
+import { fetchYouTubeDurationViaIframe } from "@/lib/youtubeClientMeta";
+import TokenEstimateSection from "@/components/TokenEstimateSection";
 import type {
   BlueprintId,
   ChannelConfig,
@@ -45,6 +46,7 @@ interface SavedUrlWorkspace {
   videoTitle: string;
   videoAuthor: string;
   videoDurationSeconds?: number;
+  durationSource?: "auto" | "manual";
   estimatedTokens?: number;
   isLongVideo?: boolean;
   lastUsage?: GeminiTokenUsage;
@@ -109,6 +111,13 @@ export default function UrlToScriptTab({
   const [videoDurationSeconds, setVideoDurationSeconds] = useState<
     number | undefined
   >(undefined);
+  const [durationSource, setDurationSource] = useState<"auto" | "manual">(
+    "auto"
+  );
+  const [durationFailureReason, setDurationFailureReason] = useState<
+    DurationFailureReason | undefined
+  >(undefined);
+  const [confirmUnknownDuration, setConfirmUnknownDuration] = useState(false);
   const [estimatedTokens, setEstimatedTokens] = useState<number | undefined>(
     undefined
   );
@@ -175,6 +184,11 @@ export default function UrlToScriptTab({
         setVideoTitle(saved.videoTitle ?? "");
         setVideoAuthor(saved.videoAuthor ?? "");
         setVideoDurationSeconds(saved.videoDurationSeconds);
+        setDurationSource(
+          saved.durationSource === "manual" ? "manual" : "auto"
+        );
+        setDurationFailureReason(undefined);
+        setConfirmUnknownDuration(false);
         setEstimatedTokens(saved.estimatedTokens);
         setIsLongVideo(Boolean(saved.isLongVideo));
         setLastUsage(saved.lastUsage);
@@ -194,6 +208,9 @@ export default function UrlToScriptTab({
         setVideoTitle("");
         setVideoAuthor("");
         setVideoDurationSeconds(undefined);
+        setDurationSource("auto");
+        setDurationFailureReason(undefined);
+        setConfirmUnknownDuration(false);
         setEstimatedTokens(undefined);
         setIsLongVideo(false);
         setLastUsage(undefined);
@@ -220,6 +237,7 @@ export default function UrlToScriptTab({
         videoTitle,
         videoAuthor,
         videoDurationSeconds,
+        durationSource,
         estimatedTokens,
         isLongVideo,
         lastUsage,
@@ -245,6 +263,7 @@ export default function UrlToScriptTab({
     videoTitle,
     videoAuthor,
     videoDurationSeconds,
+    durationSource,
     estimatedTokens,
     isLongVideo,
     lastUsage,
@@ -265,6 +284,9 @@ export default function UrlToScriptTab({
       if (metaCheckedForId !== null) {
         setMetaCheckedForId(null);
         setVideoDurationSeconds(undefined);
+        setDurationSource("auto");
+        setDurationFailureReason(undefined);
+        setConfirmUnknownDuration(false);
         setEstimatedTokens(undefined);
         setIsLongVideo(false);
         setVideoTitle("");
@@ -275,41 +297,80 @@ export default function UrlToScriptTab({
     if (metaCheckedForId === id) return;
 
     const controller = new AbortController();
+    setConfirmUnknownDuration(false);
+    setDurationFailureReason(undefined);
     const timer = window.setTimeout(() => {
       setMetaLoading(true);
-      fetch(`/api/youtube-meta?url=${encodeURIComponent(urlInput.trim())}`, {
-        signal: controller.signal,
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then(
-          (
-            data: {
-              ok?: boolean;
-              title?: string;
-              author?: string;
-              durationSeconds?: number;
-              estimatedTokens?: number;
-              isLongVideo?: boolean;
-            } | null
-          ) => {
-            if (!data?.ok) return;
-            if (data.title) setVideoTitle(data.title);
-            if (data.author) setVideoAuthor(data.author);
+      (async () => {
+        try {
+          const res = await fetch(
+            `/api/youtube-meta?url=${encodeURIComponent(urlInput.trim())}`,
+            { signal: controller.signal }
+          );
+          const data = res.ok
+            ? ((await res.json()) as {
+                ok?: boolean;
+                title?: string;
+                author?: string;
+                durationSeconds?: number;
+                estimatedTokens?: number;
+                isLongVideo?: boolean;
+              } | null)
+            : null;
+
+          if (controller.signal.aborted) return;
+
+          if (data?.title) setVideoTitle(data.title);
+          if (data?.author) setVideoAuthor(data.author);
+
+          if (typeof data?.durationSeconds === "number" && data.durationSeconds > 0) {
             setVideoDurationSeconds(data.durationSeconds);
+            setDurationSource("auto");
+            setDurationFailureReason(undefined);
             setEstimatedTokens(data.estimatedTokens);
             setIsLongVideo(Boolean(data.isLongVideo));
-            setMetaCheckedForId(id);
+            return;
           }
-        )
-        .catch(() => {
-          // Non-fatal: user can still run summarize
-        })
-        .finally(() => {
+
+          // Server HTML fetch may be bot-gated by YouTube on cloud IPs;
+          // fall back to the official IFrame Player API in the user's browser.
+          const iframeMeta = await fetchYouTubeDurationViaIframe(id, {
+            timeoutMs: 6500,
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return;
+
+          if (!data?.title && iframeMeta.title) setVideoTitle(iframeMeta.title);
+          if (!data?.author && iframeMeta.author) setVideoAuthor(iframeMeta.author);
+
+          if (
+            typeof iframeMeta.durationSeconds === "number" &&
+            iframeMeta.durationSeconds > 0
+          ) {
+            const est = estimateVideoTokens(iframeMeta.durationSeconds);
+            setVideoDurationSeconds(iframeMeta.durationSeconds);
+            setDurationSource("auto");
+            setDurationFailureReason(undefined);
+            setEstimatedTokens(est.totalEstimatedTokens);
+            setIsLongVideo(est.isLongVideo);
+          } else {
+            setVideoDurationSeconds(undefined);
+            setDurationSource("auto");
+            setDurationFailureReason(iframeMeta.failureReason ?? "timeout");
+            setEstimatedTokens(undefined);
+            setIsLongVideo(false);
+          }
+        } catch {
+          if (!controller.signal.aborted) {
+            setDurationFailureReason("timeout");
+          }
+        } finally {
           if (!controller.signal.aborted) {
             setMetaLoading(false);
             setMetaCheckedForId(id);
           }
-        });
+        }
+      })();
     }, 350);
 
     return () => {
@@ -323,6 +384,9 @@ export default function UrlToScriptTab({
     setVideoTitle("");
     setVideoAuthor("");
     setVideoDurationSeconds(undefined);
+    setDurationSource("auto");
+    setDurationFailureReason(undefined);
+    setConfirmUnknownDuration(false);
     setEstimatedTokens(undefined);
     setIsLongVideo(false);
     setMetaCheckedForId(null);
@@ -364,12 +428,27 @@ export default function UrlToScriptTab({
 
   const canAnalyze = Boolean(urlInput.trim());
 
-  async function handleAnalyzeStory(e?: React.FormEvent) {
+  async function handleAnalyzeStory(
+    e?: React.FormEvent,
+    skipUnknownGuard = false
+  ) {
     if (e) e.preventDefault();
     if (!urlInput.trim()) {
       setAnalyzeError("กรุณาวางลิงก์ YouTube สาธารณะก่อนกดวิเคราะห์");
       return;
     }
+    const isYouTubeUrl = Boolean(extractYouTubeId(urlInput));
+    if (
+      !skipUnknownGuard &&
+      isYouTubeUrl &&
+      typeof videoDurationSeconds !== "number" &&
+      !lastUsage
+    ) {
+      setAnalyzeError(null);
+      setConfirmUnknownDuration(true);
+      return;
+    }
+    setConfirmUnknownDuration(false);
     setAnalyzing(true);
     setAnalyzeError(null);
     setGenerateError(null);
@@ -798,38 +877,45 @@ export default function UrlToScriptTab({
         )}
       </form>
 
-      {/* Quiet Token Estimate & Actual Usage Info Outside the Box */}
-      <div className="-mt-3 px-1 text-[11px] leading-relaxed tabular-nums text-[#757f94]">
-        {lastUsage ? (
-          <p className="text-[#9aa3b5]">
-            {typeof videoDurationSeconds === "number" && (
-              <span>
-                คลิป {formatDurationLabel(videoDurationSeconds)} ·{" "}
-              </span>
-            )}
-            <span>{formatExactUsageLine(lastUsage)}</span>
-          </p>
-        ) : metaLoading ? (
-          <p>กำลังเช็กความยาวคลิปเพื่อประเมินโทเคน...</p>
-        ) : typeof videoDurationSeconds === "number" &&
-          typeof estimatedTokens === "number" ? (
-          <p>
-            <span>
-              คลิป {formatDurationLabel(videoDurationSeconds)} · ประมาณ ~
-              {formatCompactTokens(estimatedTokens)} โทเคน
-            </span>
-            {isLongVideo && (
-              <span className="ml-1.5 text-amber-300">
-                · คลิปยาว ใช้โทเคนสูง
-              </span>
-            )}
-          </p>
-        ) : extractYouTubeId(urlInput) ? (
-          <p>ไม่พบความยาวคลิป — กดสรุปคลิปได้ปกติ</p>
-        ) : (
-          <p>วิดีโอคิดราว ~18K โทเคน/นาที · ใส่ลิงก์เพื่อประเมินก่อนกด</p>
-        )}
-      </div>
+      {/* Token Estimate, Failure Reason, Manual Override, Confirm Guard & Actual Usage */}
+      <TokenEstimateSection
+        hasValidUrl={Boolean(extractYouTubeId(urlInput))}
+        metaLoading={metaLoading}
+        videoDurationSeconds={videoDurationSeconds}
+        durationSource={durationSource}
+        durationFailureReason={durationFailureReason}
+        estimatedTokens={estimatedTokens}
+        isLongVideo={isLongVideo}
+        lastUsage={lastUsage}
+        confirmUnknownDuration={confirmUnknownDuration}
+        analyzing={analyzing}
+        onRetryLookup={() => {
+          setDurationSource("auto");
+          setDurationFailureReason(undefined);
+          setConfirmUnknownDuration(false);
+          setMetaCheckedForId(null);
+        }}
+        onApplyManualDuration={(seconds) => {
+          const est = estimateVideoTokens(seconds);
+          setVideoDurationSeconds(seconds);
+          setDurationSource("manual");
+          setDurationFailureReason(undefined);
+          setConfirmUnknownDuration(false);
+          setEstimatedTokens(est.totalEstimatedTokens);
+          setIsLongVideo(est.isLongVideo);
+          setMetaCheckedForId(extractYouTubeId(urlInput));
+        }}
+        onResetManualDuration={() => {
+          setDurationSource("auto");
+          setVideoDurationSeconds(undefined);
+          setEstimatedTokens(undefined);
+          setIsLongVideo(false);
+          setDurationFailureReason(undefined);
+          setMetaCheckedForId(null);
+        }}
+        onConfirmProceedUnknown={() => handleAnalyzeStory(undefined, true)}
+        onCancelConfirmUnknown={() => setConfirmUnknownDuration(false)}
+      />
 
       {/* Quiet Editorial Overview when idle */}
       {!analysis && (
@@ -864,7 +950,7 @@ export default function UrlToScriptTab({
               สร้างสคริปต์เข้าสตูดิโอเสียง
             </h3>
             <p className="mt-1 text-[11px] leading-relaxed text-[#757f94]">
-              คลิกเดียวได้บทพูด TH/EN ที่เชื่อมกับ Glossary อัตโนมัติ พร้อมคัดลอกวางใน ElevenLabs
+              คลิกเดียวได้บทพูด TH/EN ที่เชื่อมกับ Glossary อัตโนมัติ พร้อมสร้างเสียง Gemini TTS (.wav) ได้ทันที
             </p>
           </div>
         </div>
@@ -1142,7 +1228,7 @@ export default function UrlToScriptTab({
                     onChange={(e) => setIncludeV3Tags(e.target.checked)}
                     className="accent-[#e2c275]"
                   />
-                  แทรกแท็ก Eleven v3
+                  แทรกแท็ก Gemini TTS
                 </label>
               </div>
 

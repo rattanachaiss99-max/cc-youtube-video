@@ -135,7 +135,7 @@ MULTIMODAL VIDEO + AUDIO INSTRUCTIONS (CRITICAL):
 1. A clean, accurate, well-structured Story / Content Compilation (เรียบเรียงเนื้อเรื่อง/สาระสำคัญ) in natural Thai.
 2. Key visual & audio moments with timestamps.
 3. Retention breakdown (why the reference works: hooks, open loops, pacing).
-4. New game-specific proper nouns/terms not already in the existing glossary (with accurate Thai phonetic TTS reading for ElevenLabs).
+4. New game-specific proper nouns/terms not already in the existing glossary (with accurate Thai phonetic TTS reading for Gemini TTS).
 5. Four distinct, original, non-plagiarized spin-off episode ideas tailored to the requested script tone: "${toneStyle}".
 ${multimodalExtraInstructions}
 
@@ -192,7 +192,7 @@ Return JSON with this exact structure:
   "suggestedGlossary": [
     {
       "source": "ExactEnglishTerm",
-      "th_tts": "คำอ่านภาษาไทยให้ ElevenLabs อ่านชัดไม่เพี้ยน",
+      "th_tts": "คำอ่านภาษาไทยให้ Gemini TTS อ่านชัดไม่เพี้ยน",
       "en_tts": "Phonetic or clean English reading"
     }
   ],
