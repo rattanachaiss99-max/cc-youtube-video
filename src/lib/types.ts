@@ -19,11 +19,11 @@ export interface ChannelConfig {
     thVoiceId: string;
     enVoiceName: string;
     enVoiceId: string;
-    defaultModel: "eleven_multilingual_v2" | "eleven_v3" | "eleven_flash_v2_5";
     ttsModel?: GeminiTtsModel;
     thVoice?: GeminiTtsVoice;
     enVoice?: GeminiTtsVoice;
     defaultStyle?: string;
+    lockVoiceSettings?: boolean;
     shortSpeed: number;
     shortStability: number;
     shortSimilarity: number;
@@ -72,9 +72,11 @@ export interface GameScript {
   referenceUrl?: string;
   targetDuration: string;
   tone: string;
-  elevenLabsPreset: string;
+  voicePreset: string;
+  includeTtsTags?: boolean;
   beats: ScriptBeat[];
   isCustom?: boolean;
+  updatedAt?: string;
 }
 
 export interface GameProject {
@@ -85,6 +87,7 @@ export interface GameProject {
   factsMarkdown: string;
   glossary: GlossaryTerm[];
   scripts: GameScript[];
+  updatedAt?: string;
 }
 
 export interface TtsStats {
@@ -105,11 +108,11 @@ export interface TtsConversionResult {
   }>;
   stats: TtsStats;
   appliedTerms: Array<{ source: string; target: string; count: number }>;
-  detectedV3Tags: string[];
+  detectedTtsTags: string[];
 }
 
 export interface StudioBackupBundle {
-  version: 1;
+  version: number;
   exportedAt: string;
   channelConfig: ChannelConfig;
   projects: GameProject[];

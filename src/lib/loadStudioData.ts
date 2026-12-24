@@ -13,7 +13,6 @@ const DEFAULT_CHANNEL_CONFIG: ChannelConfig = {
     thVoiceId: "",
     enVoiceName: "EN Crisp Gamer Guide",
     enVoiceId: "",
-    defaultModel: "eleven_multilingual_v2",
     shortSpeed: 1.08,
     shortStability: 0.4,
     shortSimilarity: 0.8,

@@ -181,15 +181,17 @@ export function parseManualDurationInput(raw: string): number | null {
 export const TTS_AUDIO_TOKENS_PER_SECOND = 32;
 export const TTS_HIGH_TOKEN_THRESHOLD = 4000;
 
-export function estimateTtsTokens(
-  text: string,
-  lang: "th" | "en"
-): {
+export interface TtsTokenEstimate {
   inputTokens: number;
   audioTokens: number;
   totalEstimatedTokens: number;
   isHighTtsUsage: boolean;
-} {
+}
+
+export function estimateTtsTokens(
+  text: string,
+  lang: "th" | "en"
+): TtsTokenEstimate {
   const cleaned = text.trim();
   if (!cleaned) {
     return {

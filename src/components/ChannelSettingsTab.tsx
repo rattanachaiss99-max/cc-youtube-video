@@ -188,7 +188,9 @@ export default function ChannelSettingsTab({
           </div>
 
           <div className="mt-4">
-            <label className={labelCls}>สไตล์การพูดเริ่มต้น (Style Prompt)</label>
+            <label className={labelCls}>
+              สไตล์การพูดสำรอง (ใช้เมื่อสคริปต์ไม่ระบุการเล่า)
+            </label>
             <input
               type="text"
               value={config.voiceProfile.defaultStyle ?? ""}
@@ -196,6 +198,42 @@ export default function ChannelSettingsTab({
               placeholder="เช่น Clear, energetic gaming guide narrator, friendly and crisp pacing"
               className={inputCls}
             />
+          </div>
+
+          <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0e1118] px-3.5 py-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-[#e4e8f0]">
+                ล็อกค่าเสียงตามหน้าตั้งค่ากลาง
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#8d97ab]">
+                ตั้งค่าครั้งเดียว แล้วปิดตัวเลือกเสียง/โมเดล และแท็ก TTS ในหน้าสคริปต์ &amp; เสียง
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(config.voiceProfile.lockVoiceSettings)}
+              aria-label="ล็อกค่าเสียงตามหน้าตั้งค่ากลาง"
+              onClick={() =>
+                updateVoice(
+                  "lockVoiceSettings",
+                  !config.voiceProfile.lockVoiceSettings
+                )
+              }
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${
+                config.voiceProfile.lockVoiceSettings
+                  ? "border-[#e2c275]/60 bg-[#e2c275]/25"
+                  : "border-white/15 bg-white/[0.06]"
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
+                  config.voiceProfile.lockVoiceSettings
+                    ? "translate-x-4 bg-[#e2c275]"
+                    : "translate-x-0.5 bg-[#7d879b]"
+                }`}
+              />
+            </button>
           </div>
         </section>
 

@@ -37,6 +37,7 @@ export async function POST(req: NextRequest) {
       transcriptExcerpt?: string;
       factsMarkdown?: string;
       channelConfig?: ChannelConfig;
+      includeTtsTags?: boolean;
       includeV3Tags?: boolean;
       apiKey?: string;
     };
@@ -84,9 +85,12 @@ export async function POST(req: NextRequest) {
 - NO slow greetings. Hit the hook in the first 2-3 seconds.
 - Use ellipses (...) and em-dashes (—) for natural Gemini TTS rhythm and dramatic emphasis.`;
 
-    const includeV3Tags = body.includeV3Tags !== false;
+    const includeTtsTags =
+      body.includeTtsTags !== undefined
+        ? body.includeTtsTags !== false
+        : body.includeV3Tags !== false;
 
-    const v3TagSection = includeV3Tags
+    const ttsTagSection = includeTtsTags
       ? `\n\n${buildGeminiTtsTagPromptBlock(format, body.toneStyle)}`
       : `\n\n- Do NOT include inline TTS cue tags like <breath>, <chuckle>, or |yeah| in the spoken text (target model is Lite plain TTS).`;
 
@@ -96,7 +100,7 @@ Your job is to transform a compiled story/reference angle into a 100% ORIGINAL s
 STYLE & PACING RULES:
 ${languageRules}
 - ${lengthGuidance}
-- Tone requested: ${body.toneStyle || "Fast-paced Gamer Guide (กระชับ ฉับไว เข้าประเด็นเร็ว)"}${v3TagSection}
+- Tone requested: ${body.toneStyle || "Fast-paced Gamer Guide (กระชับ ฉับไว เข้าประเด็นเร็ว)"}${ttsTagSection}
 - Output STRICT valid JSON only. No markdown fences or extra text.`;
 
     const userPrompt = `Game: ${gameName}

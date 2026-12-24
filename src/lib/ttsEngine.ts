@@ -4,7 +4,6 @@ import {
   stripAllTtsTags,
 } from "./ttsTags";
 import type {
-  ChannelConfig,
   GameScript,
   GlossaryTerm,
   ScriptBeat,
@@ -64,16 +63,16 @@ export function calculateTtsStats(text: string, lang: ScriptLang): TtsStats {
   };
 }
 
-export function convertTextForElevenLabs(
+export function convertTextForTts(
   input: string,
   glossary: GlossaryTerm[],
   lang: ScriptLang,
-  keepV3Tags: boolean
+  keepTtsTags: boolean
 ): { text: string; matched: Map<string, { target: string; count: number }> } {
   let t = input.replace(/\r\n/g, "\n").trim();
   const matched = new Map<string, { target: string; count: number }>();
 
-  if (keepV3Tags) {
+  if (keepTtsTags) {
     // Normalize any legacy [bracket] cues into native Gemini TTS cues
     t = convertLegacyTagsToGeminiTts(t).text;
   } else {
@@ -117,7 +116,7 @@ export function convertTextForElevenLabs(
 export function buildTtsExport(
   script: GameScript,
   glossary: GlossaryTerm[],
-  keepV3Tags: boolean
+  keepTtsTags: boolean
 ): TtsConversionResult {
   const totalMatched = new Map<string, { target: string; count: number }>();
   const detectedTagSet = new Set<string>();
@@ -128,11 +127,11 @@ export function buildTtsExport(
       detectedTagSet.add(rawTag);
     }
 
-    const { text, matched } = convertTextForElevenLabs(
+    const { text, matched } = convertTextForTts(
       beat.spoken,
       glossary,
       script.lang,
-      keepV3Tags
+      keepTtsTags
     );
 
     for (const [source, info] of matched.entries()) {
@@ -169,7 +168,7 @@ export function buildTtsExport(
     beats: convertedBeats,
     stats: calculateTtsStats(fullText, script.lang),
     appliedTerms,
-    detectedV3Tags: Array.from(detectedTagSet),
+    detectedTtsTags: Array.from(detectedTagSet),
   };
 }
 
@@ -208,7 +207,7 @@ export function parseMarkdownScript(
     : "Fast-paced Gamer Guide";
 
   const presetMatch = raw.match(/\*\*(?:Gemini TTS|ElevenLabs) Preset:\*\*\s*(.+)$/m);
-  const elevenLabsPreset = presetMatch
+  const voicePreset = presetMatch
     ? presetMatch[1].replace(/`/g, "").trim()
     : format === "short"
     ? "gemini-3.8-flash-lite-tts | TH:Kore / EN:Zephyr"
@@ -254,7 +253,7 @@ export function parseMarkdownScript(
     referenceUrl,
     targetDuration,
     tone,
-    elevenLabsPreset,
+    voicePreset,
     beats,
   };
 }
@@ -273,7 +272,7 @@ export function serializeScriptToMarkdown(script: GameScript): string {
     `- **Format:** ${aspect}`,
     `- **Target Duration:** \`${script.targetDuration}\``,
     `- **Tone:** ${script.tone}`,
-    `- **Gemini TTS Preset:** ${script.elevenLabsPreset}`,
+    `- **Gemini TTS Preset:** ${script.voicePreset}`,
     ...(script.referenceUrl ? [`- **Reference URL:** ${script.referenceUrl}`] : []),
     "",
     "---",
@@ -294,61 +293,6 @@ export function serializeScriptToMarkdown(script: GameScript): string {
   }
 
   return lines.join("\n");
-}
-
-export function buildCardboardEditPrompt(
-  script: GameScript,
-  channelConfig?: ChannelConfig,
-  audioFileName?: string
-): string {
-  const audio = audioFileName?.trim() || `${script.id}.wav`;
-  const isShort = script.format === "short";
-  const aspectSpec = isShort
-    ? "9:16 vertical (1080x1920) for YouTube Shorts / TikTok / Reels"
-    : "16:9 horizontal (1920x1080) for YouTube";
-  const duckDb = channelConfig?.cardboardSpecs.audioDuckDb ?? -18;
-  const cutInterval = isShort
-    ? channelConfig?.cardboardSpecs.shortCutInterval ?? "2 to 4 seconds"
-    : channelConfig?.cardboardSpecs.longCutInterval ?? "6 to 12 seconds";
-  const pacingSpec = isShort
-    ? `Fast, punchy cuts every ${cutInterval}. Zero dead air at the start.`
-    : `Crisp guide pacing with visual pattern interrupts every ${cutInterval}.`;
-  const captionLang =
-    script.lang === "th"
-      ? channelConfig?.cardboardSpecs.captionStyleTh ??
-        "Thai captions (bold, clean sans-serif, high-contrast white fill with dark outline)"
-      : channelConfig?.cardboardSpecs.captionStyleEn ??
-        "English dynamic word-timed captions (bold sans-serif, high-contrast white fill with dark outline)";
-
-  const lines: string[] = [
-    `Edit a fast-paced gaming guide video using the uploaded gameplay footage and the Gemini TTS voiceover file "${audio}".`,
-    "",
-    "PROJECT & STYLE SPECS:",
-    `- Video Title: ${script.title}`,
-    `- Output Format: ${aspectSpec}`,
-    `- Voice-First Editing: Use "${audio}" as the master pacing track. Sync all video cuts strictly to each spoken beat below.`,
-    `- Pacing: ${pacingSpec}`,
-    `- Audio Mix: Keep voiceover clear at 0 dB / foreground. Duck original gameplay audio to around ${duckDb} dB while speaking, letting crisp SFX (parry clangs, hits) punch through on transitions.`,
-    `- Captions: ${captionLang}.`,
-    "",
-    "BEAT-BY-BEAT EDITING PLAN:",
-    "",
-  ];
-
-  script.beats.forEach((beat, idx) => {
-    const cleanSpoken = stripAllTtsTags(beat.spoken)
-      .replace(/\s+/g, " ")
-      .trim();
-    lines.push(`${idx + 1}. ${beat.heading}`);
-    lines.push(`   - Voiceover Cue: "${cleanSpoken}"`);
-    lines.push(
-      `   - Visual Direction: ${beat.visual || "Match best gameplay action for this beat."}`
-    );
-    lines.push(`   - On-Screen Text: ${beat.onScreen || "(none)"}`);
-    lines.push("");
-  });
-
-  return lines.join("\n").trim();
 }
 
 export interface SubtitleCue {

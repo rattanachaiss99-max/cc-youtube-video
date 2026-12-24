@@ -25,7 +25,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Game Voice Studio — Multi-Game Script & Gemini TTS Workspace",
   description:
-    "Bilingual (TH/EN) gaming voiceover script studio with live pronunciation glossary, Gemini TTS voice generation, token estimator, and Cardboard AI prompt exporter.",
+    "Bilingual (TH/EN) gaming voiceover script studio with live pronunciation glossary, Gemini TTS voice generation, and token estimator.",
 };
 
 export default function RootLayout({
