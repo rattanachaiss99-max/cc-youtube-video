@@ -80,11 +80,87 @@ export function extractYouTubeDurationFromHtml(html: string): number | null {
   return null;
 }
 
-export async function fetchYouTubeVideoMeta(canonicalUrl: string): Promise<{
+export interface YouTubeVideoMetaResult {
   title?: string;
   author?: string;
   durationSeconds?: number;
-}> {
+  viewCount?: number;
+  likeCount?: number;
+  commentCount?: number;
+  publishedAt?: string;
+  source?: "data_api" | "fallback";
+}
+
+function toOptionalCount(raw?: string): number | undefined {
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : undefined;
+}
+
+export async function fetchYouTubeDataApiVideo(
+  videoId: string,
+  apiKey: string
+): Promise<YouTubeVideoMetaResult | null> {
+  try {
+    const params = new URLSearchParams({
+      part: "snippet,contentDetails,statistics",
+      id: videoId,
+      key: apiKey,
+    });
+    const res = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?${params.toString()}`,
+      { signal: AbortSignal.timeout(4500) }
+    );
+    if (!res.ok) return null;
+
+    const data = (await res.json()) as {
+      items?: Array<{
+        snippet?: {
+          title?: string;
+          channelTitle?: string;
+          publishedAt?: string;
+        };
+        contentDetails?: {
+          duration?: string;
+        };
+        statistics?: {
+          viewCount?: string;
+          likeCount?: string;
+          commentCount?: string;
+        };
+      }>;
+    };
+
+    const item = data.items?.[0];
+    if (!item) return null;
+
+    return {
+      title: item.snippet?.title,
+      author: item.snippet?.channelTitle,
+      publishedAt: item.snippet?.publishedAt,
+      durationSeconds:
+        parseIsoDurationSeconds(item.contentDetails?.duration) ?? undefined,
+      viewCount: toOptionalCount(item.statistics?.viewCount),
+      likeCount: toOptionalCount(item.statistics?.likeCount),
+      commentCount: toOptionalCount(item.statistics?.commentCount),
+      source: "data_api",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchYouTubeVideoMeta(
+  canonicalUrl: string,
+  options?: { videoId?: string; apiKey?: string }
+): Promise<YouTubeVideoMetaResult> {
+  const apiKey = options?.apiKey?.trim();
+  const videoId = options?.videoId ?? extractYouTubeId(canonicalUrl);
+  if (apiKey && videoId) {
+    const apiMeta = await fetchYouTubeDataApiVideo(videoId, apiKey);
+    if (apiMeta) return apiMeta;
+  }
+
   const [oembed, pageHtml] = await Promise.all([
     fetchYouTubeOembed(canonicalUrl),
     fetch(canonicalUrl, {
@@ -107,6 +183,8 @@ export async function fetchYouTubeVideoMeta(canonicalUrl: string): Promise<{
     title: oembed?.title,
     author: oembed?.author_name,
     durationSeconds,
+    source: "fallback",
   };
 }
+
 

@@ -3,10 +3,16 @@
 import React, { useState } from "react";
 import {
   AlertCircle,
+  Clock,
+  Eye,
+  Flame,
   KeyRound,
   Loader2,
+  MessageSquare,
   RotateCcw,
   Sparkles,
+  ThumbsUp,
+  TrendingUp,
   Youtube,
 } from "lucide-react";
 import type { StoryAnalysisResponse } from "@/app/api/analyze-story/route";
@@ -14,6 +20,10 @@ import type { RefineFactsResponse } from "@/app/api/refine-facts/route";
 import { formatVoicePreset } from "@/lib/blueprints";
 import type { GeminiTokenUsage } from "@/lib/tokenUsage";
 import { extractYouTubeId } from "@/lib/youtube";
+import { formatCompactCount } from "@/lib/videoHeat";
+import CompactStatsRow, {
+  type CompactStatItem,
+} from "@/components/CompactStatsRow";
 import TokenEstimateSection from "@/components/TokenEstimateSection";
 import EpisodeIdeasPanel from "@/components/url/EpisodeIdeasPanel";
 import StorySummaryPanel from "@/components/url/StorySummaryPanel";
@@ -71,6 +81,8 @@ export default function UrlToScriptTab({
     metaLoading,
     lastUsage,
     setLastUsage,
+    videoStats,
+    videoHeat,
     transcript,
     analysisMode,
     analysis,
@@ -359,7 +371,7 @@ export default function UrlToScriptTab({
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <h2 className="min-w-0 truncate text-xl font-semibold tracking-tight text-[#f2f4f8]">
-            สร้างสคริปต์จาก URL
+            แกะคลิป YouTube
           </h2>
 
           {(urlInput || analysis || serverKeyConfigured === false) && (
@@ -404,13 +416,6 @@ export default function UrlToScriptTab({
             }`}
           >
             เนื้อหา
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate("glossary")}
-            className="whitespace-nowrap tabular-nums underline decoration-white/15 underline-offset-4 transition hover:text-[#e2c275] hover:decoration-[#e2c275]/60"
-          >
-            กิมมิค ({project.glossary.length})
           </button>
           <button
             type="button"
@@ -510,13 +515,88 @@ export default function UrlToScriptTab({
           </button>
         </div>
 
-        {videoTitle && (
-          <p className="mt-2.5 truncate px-1 text-xs text-[#9aa3b5]">
-            <span className="font-medium text-[#f2f4f8]">{videoTitle}</span>
-            {videoAuthor && (
-              <span className="ml-1.5 text-[#7d879b]">· {videoAuthor}</span>
+        {(videoTitle || videoHeat) && (
+          <div className="mt-2.5 flex flex-col gap-1.5 px-1">
+            {videoTitle && (
+              <p className="truncate text-xs text-[#687286]">
+                <span className="font-normal text-[#8d97ab]">{videoTitle}</span>
+                {videoAuthor && (
+                  <span className="ml-1.5 text-[#687286]">· {videoAuthor}</span>
+                )}
+              </p>
             )}
-          </p>
+            {videoHeat &&
+              videoStats &&
+              (() => {
+                const items: CompactStatItem[] = [];
+                if (typeof videoStats.viewCount === "number") {
+                  items.push({
+                    key: "views",
+                    value: formatCompactCount(videoStats.viewCount),
+                    icon: <Eye className="h-3 w-3" />,
+                    tone: "sky",
+                    title: `${videoStats.viewCount.toLocaleString("en-US")} วิว (~${formatCompactCount(videoHeat.viewsPerDay)} วิว/วัน)`,
+                    ariaLabel: `${formatCompactCount(videoStats.viewCount)} วิว`,
+                  });
+                }
+                if (typeof videoStats.likeCount === "number") {
+                  items.push({
+                    key: "likes",
+                    value: `${videoHeat.likeRatePct}%`,
+                    icon: <ThumbsUp className="h-3 w-3" />,
+                    tone: "emerald",
+                    title: `${videoStats.likeCount.toLocaleString("en-US")} ไลก์ (${videoHeat.likeRatePct}%)`,
+                    ariaLabel: `ไลก์ ${videoHeat.likeRatePct}%`,
+                  });
+                }
+                if (typeof videoStats.commentCount === "number") {
+                  items.push({
+                    key: "comments",
+                    value: formatCompactCount(videoStats.commentCount),
+                    icon: <MessageSquare className="h-3 w-3" />,
+                    tone: "violet",
+                    title: `${videoStats.commentCount.toLocaleString("en-US")} คอมเมนต์`,
+                    ariaLabel: `${formatCompactCount(videoStats.commentCount)} คอมเมนต์`,
+                  });
+                }
+                if (videoHeat.ageLabelTh) {
+                  items.push({
+                    key: "age",
+                    value: videoHeat.ageLabelTh,
+                    icon: <Clock className="h-3 w-3" />,
+                    tone: "muted",
+                    title: `เผยแพร่ ${videoHeat.ageLabelTh}`,
+                    ariaLabel: `เผยแพร่ ${videoHeat.ageLabelTh}`,
+                  });
+                }
+                const heatToneClass =
+                  videoHeat.level === "hot"
+                    ? "text-[#e2c275]"
+                    : videoHeat.level === "good"
+                    ? "text-amber-200/90"
+                    : "text-[#9aa3b5]";
+                const HeatIcon = videoHeat.level === "hot" ? Flame : TrendingUp;
+
+                return (
+                  <CompactStatsRow
+                    ariaLabel="คะแนนความร้อนแรงและสถิติคลิปต้นฉบับ"
+                    size="xs"
+                    leading={
+                      <span
+                        title={`${videoHeat.labelTh} · คำนวณจากความเร็ว ~${formatCompactCount(videoHeat.viewsPerDay)} วิว/วัน และอัตราการมีส่วนร่วม ${videoHeat.engagementRatePct}%`}
+                        aria-label={`${videoHeat.labelTh} ${videoHeat.score} คะแนน`}
+                        className={`inline-flex items-center gap-1 font-semibold ${heatToneClass}`}
+                      >
+                        <HeatIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>{videoHeat.labelTh}</span>
+                        <span className="tabular-nums">{videoHeat.score}</span>
+                      </span>
+                    }
+                    items={items}
+                  />
+                );
+              })()}
+          </div>
         )}
 
         {analyzeError && (

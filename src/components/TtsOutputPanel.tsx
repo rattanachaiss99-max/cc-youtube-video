@@ -9,6 +9,9 @@ import type {
   GameScript,
   TtsConversionResult,
 } from "@/lib/types";
+import CompactStatsRow, {
+  type CompactStatItem,
+} from "./CompactStatsRow";
 import TtsBeatsView from "./tts/TtsBeatsView";
 import TtsFullScriptView from "./tts/TtsFullScriptView";
 import TtsSubtitlesView from "./tts/TtsSubtitlesView";
@@ -107,83 +110,78 @@ export default function TtsOutputPanel({
       {ttsResult && (
         <div className="flex min-w-0 flex-col gap-4 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#11141c] lg:p-5">
           {/* Single-Line Compact Stats */}
-          <div className="flex items-center justify-between gap-2 text-sm tabular-nums">
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-              {outputTab === "subtitles" && subtitleResult ? (
-                <>
-                  <span className="font-semibold text-[#f2f4f8]">
-                    {subtitleResult.cues.length}{" "}
-                    <span className="text-xs font-normal text-[#8d97ab]">
-                      บรรทัด
-                    </span>
-                  </span>
-                  <span className="text-[#4e5769]" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="font-medium text-[#e4e8f0]">
-                    {ttsResult.stats.formattedRange}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="font-semibold text-[#f2f4f8]">
-                    {ttsResult.stats.chars.toLocaleString()}{" "}
-                    <span className="text-xs font-normal text-[#8d97ab]">
-                      ตัวอักษร
-                    </span>
-                  </span>
-                  <span className="text-[#4e5769]" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="font-medium text-[#e4e8f0]">
-                    {ttsResult.stats.formattedRange}
-                  </span>
-                </>
-              )}
-            </div>
-
-            {(outputTab === "full" || outputTab === "beats") && (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={ttsEnabled}
-                aria-label={
-                  ttsEnabled
-                    ? "ปิดปุ่มสร้างเสียง AI เพื่อกันโทเคนเกิน"
-                    : "เปิดปุ่มสร้างเสียง AI"
-                }
-                title={
-                  ttsEnabled
-                    ? "คลิกเพื่อปิดปุ่มที่ใช้โทเคน AI ชั่วคราว"
-                    : "คลิกเพื่อเปิดใช้งานปุ่มสร้างเสียง AI อีกครั้ง"
-                }
-                onClick={onToggleTtsEnabled}
-                className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[11px] font-medium text-[#c5ccda] transition hover:text-[#f2f4f8]"
-              >
-                <span
-                  className={ttsEnabled ? "text-[#e2c275]" : "text-[#8d97ab]"}
-                >
-                  {ttsEnabled ? "สร้างเสียง AI" : "ปิดใช้โทเคน"}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition ${
+          <CompactStatsRow
+            size="sm"
+            ariaLabel="สถิติสคริปต์"
+            items={
+              (outputTab === "subtitles" && subtitleResult
+                ? [
+                    {
+                      key: "cues",
+                      value: subtitleResult.cues.length.toLocaleString(),
+                      label: "บรรทัด",
+                    },
+                    {
+                      key: "range",
+                      value: ttsResult.stats.formattedRange,
+                    },
+                  ]
+                : [
+                    {
+                      key: "chars",
+                      value: ttsResult.stats.chars.toLocaleString(),
+                      label: "ตัวอักษร",
+                    },
+                    {
+                      key: "range",
+                      value: ttsResult.stats.formattedRange,
+                    },
+                  ]) as CompactStatItem[]
+            }
+            trailing={
+              (outputTab === "full" || outputTab === "beats") && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={ttsEnabled}
+                  aria-label={
                     ttsEnabled
-                      ? "border-[#e2c275]/60 bg-[#e2c275]/25"
-                      : "border-white/15 bg-white/[0.06]"
-                  }`}
+                      ? "ปิดปุ่มสร้างเสียง AI เพื่อกันโทเคนเกิน"
+                      : "เปิดปุ่มสร้างเสียง AI"
+                  }
+                  title={
+                    ttsEnabled
+                      ? "คลิกเพื่อปิดปุ่มที่ใช้โทเคน AI ชั่วคราว"
+                      : "คลิกเพื่อเปิดใช้งานปุ่มสร้างเสียง AI อีกครั้ง"
+                  }
+                  onClick={onToggleTtsEnabled}
+                  className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[11px] font-medium text-[#c5ccda] transition hover:text-[#f2f4f8]"
                 >
                   <span
-                    className={`inline-block h-2.5 w-2.5 rounded-full transition-transform ${
+                    className={ttsEnabled ? "text-[#e2c275]" : "text-[#8d97ab]"}
+                  >
+                    {ttsEnabled ? "สร้างเสียง AI" : "ปิดใช้โทเคน"}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition ${
                       ttsEnabled
-                        ? "translate-x-3.5 bg-[#e2c275]"
-                        : "translate-x-0.5 bg-[#7d879b]"
+                        ? "border-[#e2c275]/60 bg-[#e2c275]/25"
+                        : "border-white/15 bg-white/[0.06]"
                     }`}
-                  />
-                </span>
-              </button>
-            )}
-          </div>
+                  >
+                    <span
+                      className={`inline-block h-2.5 w-2.5 rounded-full transition-transform ${
+                        ttsEnabled
+                          ? "translate-x-3.5 bg-[#e2c275]"
+                          : "translate-x-0.5 bg-[#7d879b]"
+                      }`}
+                    />
+                  </span>
+                </button>
+              )
+            }
+          />
 
           {/* Output Mode Underline Tabs (Always Single Row) */}
           <div className="flex items-center gap-5 overflow-x-auto border-b border-white/[0.08]">

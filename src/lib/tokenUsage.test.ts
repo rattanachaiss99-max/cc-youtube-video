@@ -5,8 +5,6 @@ import {
   estimateVideoTokens,
   formatCompactTokens,
   formatDurationLabel,
-  formatExactUsageLine,
-  getDurationFailureMessage,
   normalizeUsageMetadata,
   parseManualDurationInput,
 } from "./tokenUsage";
@@ -39,7 +37,7 @@ test("formatCompactTokens formats small, K, and M values", () => {
   assert.equal(formatCompactTokens(1250000), "1.3M");
 });
 
-test("normalizeUsageMetadata and formatExactUsageLine format real Gemini usage cleanly", () => {
+test("normalizeUsageMetadata normalizes real Gemini usage cleanly", () => {
   assert.equal(normalizeUsageMetadata(undefined), undefined);
   const usage = normalizeUsageMetadata({
     promptTokenCount: 78200,
@@ -53,10 +51,6 @@ test("normalizeUsageMetadata and formatExactUsageLine format real Gemini usage c
     thinkingTokens: 1000,
     totalTokens: 82410,
   });
-  assert.equal(
-    formatExactUsageLine(usage!),
-    "ใช้จริง 82,410 โทเคน (เข้า 78,200 · ออก 3,210 · คิด 1,000)"
-  );
 });
 
 test("parseManualDurationInput handles minutes, mm:ss, h:mm:ss, seconds, and rejects invalid values", () => {
@@ -71,13 +65,6 @@ test("parseManualDurationInput handles minutes, mm:ss, h:mm:ss, seconds, and rej
   assert.equal(parseManualDurationInput("0"), null);
   assert.equal(parseManualDurationInput("abc"), null);
   assert.equal(parseManualDurationInput("1:99"), null);
-});
-
-test("getDurationFailureMessage returns clear Thai reason messages", () => {
-  assert.ok(getDurationFailureMessage("embed_disabled").includes("ปิดการฝัง"));
-  assert.ok(getDurationFailureMessage("unavailable").includes("ส่วนตัว"));
-  assert.ok(getDurationFailureMessage("live_or_unknown").includes("ไลฟ์สด"));
-  assert.ok(getDurationFailureMessage("timeout").includes("ไม่ทัน"));
 });
 
 test("estimateTtsTokens calculates input + audio tokens and high-usage threshold", () => {

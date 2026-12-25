@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "ยังไม่ได้ตั้งค่า GEMINI_API_KEY สำหรับสร้างเสียง (กรุณาตั้งค่าที่ Settings > Secrets หรือใส่ Key ชั่วคราวในหน้าสร้างจาก URL)",
+            "ยังไม่ได้ตั้งค่า GEMINI_API_KEY สำหรับสร้างเสียง (กรุณาตั้งค่าที่ Settings > Secrets หรือใส่ Key ชั่วคราวในหน้าค้นหา)",
         },
         { status: 400 }
       );

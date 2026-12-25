@@ -870,7 +870,7 @@ export default function VoiceStudioApp({
                     onClick={() => setActiveTab("url")}
                     className="inline-flex items-center gap-2 rounded-xl bg-[#e2c275] px-5 py-2.5 text-sm font-semibold text-[#0b0d12] transition hover:bg-[#ecd291]"
                   >
-                    ไปสร้างจาก URL
+                    ไปหน้าค้นหา
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -1062,7 +1062,7 @@ export default function VoiceStudioApp({
               className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-[#8d97ab] transition hover:text-[#e2c275]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              กลับไปหน้า{lastMainTab === "studio" ? "สคริปต์ & เสียง" : "สร้างจาก URL"}
+              กลับไปหน้า{lastMainTab === "studio" ? "บทพูด" : "ค้นหา"}
             </button>
             <ChannelSettingsTab
               config={channelConfig}

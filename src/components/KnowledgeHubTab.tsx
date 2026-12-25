@@ -66,7 +66,7 @@ export default function KnowledgeHubTab({
           className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#8d97ab] transition hover:text-[#e2c275]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          กลับไปหน้า{lastMainTab === "studio" ? "สคริปต์ & เสียง" : "สร้างจาก URL"}
+          กลับไปหน้า{lastMainTab === "studio" ? "บทพูด" : "ค้นหา"}
         </button>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -74,7 +74,7 @@ export default function KnowledgeHubTab({
               คลังเกม · {project.name}
             </h2>
             <p className="mt-1 text-xs text-[#9aa3b5]">
-              ข้อมูลจะถูกเชื่อมไปใช้ในหน้าสร้างจาก URL และหน้าสคริปต์อัตโนมัติ
+              ข้อมูลจะถูกเชื่อมไปใช้ในหน้าค้นหาและหน้าสคริปต์อัตโนมัติ
             </p>
           </div>
           <div className="flex items-center gap-5 border-b border-white/[0.08] sm:border-b-0">

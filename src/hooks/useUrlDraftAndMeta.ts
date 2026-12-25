@@ -10,6 +10,11 @@ import {
   type DurationFailureReason,
   type GeminiTokenUsage,
 } from "@/lib/tokenUsage";
+import {
+  calculateVideoHeatScore,
+  type VideoEngagementStats,
+  type VideoHeatResult,
+} from "@/lib/videoHeat";
 import { extractYouTubeId } from "@/lib/youtube";
 import { fetchYouTubeDurationViaIframe } from "@/lib/youtubeClientMeta";
 import { TONE_OPTIONS } from "@/components/url/UrlToneDrawer";
@@ -26,6 +31,7 @@ interface SavedUrlWorkspace {
   estimatedTokens?: number;
   isLongVideo?: boolean;
   lastUsage?: GeminiTokenUsage;
+  videoStats?: VideoEngagementStats;
   transcript: string;
   analysisMode: AnalysisMode;
   toneStyle?: string;
@@ -64,6 +70,10 @@ export function useUrlDraftAndMeta(projectSlug: string) {
   const [lastUsage, setLastUsage] = useState<GeminiTokenUsage | undefined>(
     undefined
   );
+  const [videoStats, setVideoStats] = useState<VideoEngagementStats | undefined>(
+    undefined
+  );
+  const [videoHeat, setVideoHeat] = useState<VideoHeatResult | null>(null);
   const [transcript, setTranscript] = useState("");
 
   const analysisMode: AnalysisMode = "multimodal";
@@ -114,6 +124,10 @@ export function useUrlDraftAndMeta(projectSlug: string) {
         setEstimatedTokens(saved.estimatedTokens);
         setIsLongVideo(Boolean(saved.isLongVideo));
         setLastUsage(saved.lastUsage);
+        setVideoStats(saved.videoStats);
+        setVideoHeat(
+          saved.videoStats ? calculateVideoHeatScore(saved.videoStats) : null
+        );
         setMetaCheckedForId(
           saved.videoDurationSeconds ? extractYouTubeId(saved.urlInput) : null
         );
@@ -136,6 +150,8 @@ export function useUrlDraftAndMeta(projectSlug: string) {
         setEstimatedTokens(undefined);
         setIsLongVideo(false);
         setLastUsage(undefined);
+        setVideoStats(undefined);
+        setVideoHeat(null);
         setMetaCheckedForId(null);
         setTranscript("");
         setToneStyle(TONE_OPTIONS[0].value);
@@ -163,6 +179,7 @@ export function useUrlDraftAndMeta(projectSlug: string) {
         estimatedTokens,
         isLongVideo,
         lastUsage,
+        videoStats,
         transcript,
         analysisMode,
         toneStyle,
@@ -189,6 +206,7 @@ export function useUrlDraftAndMeta(projectSlug: string) {
     estimatedTokens,
     isLongVideo,
     lastUsage,
+    videoStats,
     transcript,
     analysisMode,
     toneStyle,
@@ -213,6 +231,8 @@ export function useUrlDraftAndMeta(projectSlug: string) {
         setIsLongVideo(false);
         setVideoTitle("");
         setVideoAuthor("");
+        setVideoStats(undefined);
+        setVideoHeat(null);
       }
       return;
     }
@@ -237,6 +257,8 @@ export function useUrlDraftAndMeta(projectSlug: string) {
                 durationSeconds?: number;
                 estimatedTokens?: number;
                 isLongVideo?: boolean;
+                stats?: VideoEngagementStats;
+                heat?: VideoHeatResult | null;
               } | null)
             : null;
 
@@ -244,6 +266,15 @@ export function useUrlDraftAndMeta(projectSlug: string) {
 
           if (data?.title) setVideoTitle(data.title);
           if (data?.author) setVideoAuthor(data.author);
+          if (data?.stats) {
+            setVideoStats(data.stats);
+            setVideoHeat(
+              data.heat ?? calculateVideoHeatScore(data.stats)
+            );
+          } else {
+            setVideoStats(undefined);
+            setVideoHeat(null);
+          }
 
           if (
             typeof data?.durationSeconds === "number" &&
@@ -316,6 +347,8 @@ export function useUrlDraftAndMeta(projectSlug: string) {
     setMetaCheckedForId(null);
     setMetaLoading(false);
     setLastUsage(undefined);
+    setVideoStats(undefined);
+    setVideoHeat(null);
     setTranscript("");
     setAnalysis(null);
     setGeneratedIdeaKeys([]);
@@ -386,6 +419,8 @@ export function useUrlDraftAndMeta(projectSlug: string) {
     metaLoading,
     lastUsage,
     setLastUsage,
+    videoStats,
+    videoHeat,
     transcript,
     analysisMode,
     analysis,

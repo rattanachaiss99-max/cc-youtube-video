@@ -7,15 +7,20 @@ import {
   Mic,
   MoreHorizontal,
   Plus,
+  Search,
   Settings2,
 } from "lucide-react";
 import type { GameProject } from "@/lib/types";
 
 export type ActiveTab = "url" | "studio" | "knowledge" | "settings";
 
-const NAV_ITEMS: Array<{ id: "url" | "studio"; label: string }> = [
-  { id: "url", label: "สร้างจาก URL" },
-  { id: "studio", label: "สคริปต์ & เสียง" },
+const NAV_ITEMS: Array<{
+  id: "url" | "studio";
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: "url", label: "ค้นหา", icon: Search },
+  { id: "studio", label: "บทพูด" },
 ];
 
 interface StudioHeaderProps {
@@ -67,18 +72,27 @@ export default function StudioHeader({
         >
           {NAV_ITEMS.map((item) => {
             const active = activeTab === item.id;
+            const Icon = item.icon;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`relative shrink-0 whitespace-nowrap py-3 text-sm font-medium transition md:h-14 md:py-0 ${
+                className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap py-3 text-sm font-medium transition md:h-14 md:py-0 ${
                   active
                     ? "text-[#f2f4f8]"
                     : "text-[#8d97ab] hover:text-[#f2f4f8]"
                 }`}
               >
-                {item.label}
+                {Icon && (
+                  <Icon
+                    aria-hidden="true"
+                    className={`h-3.5 w-3.5 shrink-0 transition ${
+                      active ? "text-[#e2c275]" : "text-[#8d97ab]"
+                    }`}
+                  />
+                )}
+                <span>{item.label}</span>
                 {active && (
                   <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#e2c275]" />
                 )}
